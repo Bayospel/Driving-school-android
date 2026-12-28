@@ -1,0 +1,87 @@
+package com.eu.drivingschool.ui.screens
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.eu.drivingschool.data.Student
+import com.eu.drivingschool.ui.PortalViewModel
+
+private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
+    HOME("dashboard", "Home", Icons.Filled.Home),
+    ATTENDANCE("attendance", "Attendance", Icons.Filled.DateRange),
+    BOOKS("books", "Books", Icons.AutoMirrored.Filled.List),
+    EXAMS("exams", "Exams", Icons.Filled.CheckCircle),
+    SIMULATOR("simulator", "Drive", Icons.Filled.PlayArrow),
+}
+
+private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+fun MainShell(
+    student: Student,
+    portal: PortalViewModel,
+    onCompleteDetails: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val state by portal.state.collectAsStateWithLifecycle()
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = entry?.destination?.route == tab.route,
+                        onClick = { nav.openTab(tab) },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(tab.label, maxLines = 1) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding)) {
+            composable(Tab.HOME.route) {
+                DashboardScreen(
+                    student = student,
+                    state = state,
+                    onLaunchSimulator = { nav.openTab(Tab.SIMULATOR) },
+                    onRefresh = portal::refresh,
+                    onSignOut = onSignOut,
+                    onCompleteDetails = onCompleteDetails,
+                )
+            }
+            composable(Tab.ATTENDANCE.route) { AttendanceCalendarScreen(state) }
+            composable(Tab.BOOKS.route) { BooksScreen(state, portal::markRead) }
+            composable(Tab.EXAMS.route) {
+                ExamsScreen(state, portal::answer, portal::submitExam, portal::retake)
+            }
+            composable(Tab.SIMULATOR.route) { DrivingSimulatorScreen(student.id) }
+        }
+    }
+}

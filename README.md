@@ -1,1 +1,65 @@
-# Driving-school-android
+# E&U Driving School: student app
+
+Native Android (Kotlin, Jetpack Compose, Material 3). Package `com.eu.drivingschool`, minSdk 24, target/compile SDK 35.
+
+## 1. Database (the web portal's Lovable Cloud database)
+
+1. In the SQL editor run `supabase/schema_rls.sql`. It adds the code table, books and exam tables, functions, and two triggers on `enrollments`.
+2. Optional: run `supabase/seed_example.sql` for sample books and questions.
+3. Add the code to the website with `supabase/website_code_snippet.tsx`.
+4. To remove a student's access: `update public.student_app_codes set revoked = true where user_id = '...';`
+5. App secrets: the portal's `VITE_SUPABASE_URL` and publishable (anon) key. Never the service role key.
+
+A student gets a code once an enrollment on their account is `paid` or `partial`. Accounts without a login (no `user_id`) get none.
+
+## 2. Build with GitHub Actions (no computer needed)
+
+1. Put this folder's contents at the root of a **new** GitHub repository, including the hidden `.github` folder.
+2. Settings > Secrets and variables > Actions: add `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+3. Actions > Android APK > Run workflow (it also runs on every push to `main`).
+4. Open the finished run and download the `app-debug` artifact. Unzip it and install `app-debug.apk`.
+
+## 3. Build in Android Studio
+
+1. File > Open this folder, and let Gradle sync (needs JDK 17 or newer and SDK 35).
+2. Add to `local.properties` (not committed):
+   ```
+   SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+   SUPABASE_ANON_KEY=YOUR-ANON-KEY
+   ```
+3. Build > Build Bundle(s) / APK(s) > Build APK(s). Newer Android Studio versions call this Build > Generate App Bundles or APKs > Generate APKs.
+4. Output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## 4. Release builds and signing
+
+`./gradlew assembleRelease` works without a key, but the APK is **unsigned and cannot be installed**.
+
+Create a keystore once:
+
+```
+keytool -genkeypair -v -keystore eu-release.jks -alias eu -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then create `keystore.properties` next to this README:
+
+```
+storeFile=eu-release.jks
+storePassword=...
+keyAlias=eu
+keyPassword=...
+```
+
+- Both files are git-ignored. Back them up in two places. If you lose the key you cannot update installed copies (Play App Signing lets you reset an upload key, but not a key you distribute with yourself).
+- CI does not sign releases. To add that, store the keystore base64-encoded as a secret and decode it in the workflow.
+- **Google Play:** from 31 August 2026 new apps and updates must target API 36, and Play takes an `.aab` (`./gradlew bundleRelease`). This project targets 35, so raise `compileSdk`/`targetSdk` (and the Android Gradle plugin) before submitting.
+
+## How access control works
+
+Sign in with the website email and password, then enter the account's code once. The database checks payment, code and revocation on every request; the app re-checks each time it comes to the foreground. Missing registration details can be filled in or skipped, and only blank fields are ever written.
+
+- A first launch needs internet. After that the simulator itself uses no network.
+- Exam grading returns only the total, with five attempts an hour.
+
+## Versions
+
+Kotlin 2.1.20 (Compose compiler and serialization plugins use the same version), AGP 8.7.3, Gradle 8.11.1, supabase-kt 3.1.4, Ktor 3.1.2. Upgrade Kotlin, Ktor and supabase-kt together.
