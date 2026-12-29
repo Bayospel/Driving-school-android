@@ -59,13 +59,33 @@
   .cards span { font-weight: 500; font-size: 3vh; color: #c6d0e2; }
   .cards em { margin-top: auto; font-style: normal; font-size: 2.8vh; color: #9df0b3; }
   .result button { margin: 3vh 1vh 0; }
+  .loading { padding: 40px; font-size: 18px; text-align: center; }
+  #problem { position: fixed; inset: 0; z-index: 99; overflow: auto; padding: 16px; font: 13px/1.5 monospace; white-space: pre-wrap; background: #15171b; color: #ffc010; user-select: text; }
   nav { display: flex; height: 11vh; background: #1c1f24; border-top: 1px solid #333943; }
   nav button { flex: 1; color: #aab2bc; font-size: 3.2vh; }
   nav button.on { color: #ffc010; box-shadow: inset 0 .7vh 0 #ffc010; }
 </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><p class="loading">Loading driving test…</p></div>
+<script>
+  // Shows what went wrong on screen, so a failure is never just a blank page.
+  window.showProblem = function (text) {
+    var box = document.getElementById('problem');
+    if (!box) {
+      box = document.createElement('pre');
+      box.id = 'problem';
+      document.body.appendChild(box);
+      box.textContent = 'The driving test could not start. Send a screenshot of this.\n\n' + navigator.userAgent + '\n';
+    }
+    box.textContent += '\n' + text;
+  };
+  window.addEventListener('error', function (e) { showProblem(e.message || 'Could not load ' + (e.target && e.target.src)); }, true);
+  window.addEventListener('unhandledrejection', function (e) { showProblem(String((e.reason && e.reason.stack) || e.reason)); });
+  setTimeout(function () {
+    if (document.querySelector('.loading')) showProblem('Still loading after 20 seconds. Page size: ' + innerWidth + 'x' + innerHeight);
+  }, 20000);
+</script>
 <script src="app.js"></script>
 </body>
 </html>
