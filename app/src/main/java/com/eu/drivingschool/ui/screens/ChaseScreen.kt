@@ -120,7 +120,7 @@ private fun DrawScope.drawChase(state: ChaseState) {
         val z = (s - camS).coerceAtLeast(near)
         return Offset(w / 2 + (x - camX) * focal / z + shake, horizon + (camH - up) * focal / z)
     }
-    fun shape(color: Color, vararg p: Offset) {
+    fun shape(color: Color, a: Offset, b: Offset, c: Offset, d: Offset) { val p = listOf(a, b, c, d)
         val path = Path()
         path.moveTo(p[0].x, p[0].y)
         p.drop(1).forEach { path.lineTo(it.x, it.y) }

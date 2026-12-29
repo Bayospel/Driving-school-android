@@ -286,7 +286,7 @@ private fun DrawScope.drawRoadView(state: SimState, measurer: TextMeasurer) {
         val z = (s - camS).coerceAtLeast(near)
         return Offset(size.width / 2 + (x - camX) * focal / z, horizon + (camH - h) * focal / z)
     }
-    fun shape(color: Color, vararg points: Offset) {
+    fun shape(color: Color, a: Offset, b: Offset, c: Offset, d: Offset) { val points = listOf(a, b, c, d)
         val path = Path()
         path.moveTo(points[0].x, points[0].y)
         points.drop(1).forEach { path.lineTo(it.x, it.y) }
