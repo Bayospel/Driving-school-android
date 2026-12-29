@@ -15,6 +15,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,11 +56,15 @@ fun MainShell(
     val entry by nav.currentBackStackEntryAsState()
     val state by portal.state.collectAsStateWithLifecycle()
 
+    // The 3D driving test takes the whole screen in landscape and draws its own tab bar.
+    var chase by rememberSaveable { mutableStateOf(false) }
+    val fullScreen = entry?.destination?.route == Tab.SIMULATOR.route && !chase
+
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
-            NavigationBar {
+            if (!fullScreen) NavigationBar {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = entry?.destination?.route == tab.route,
@@ -69,7 +76,7 @@ fun MainShell(
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = Tab.HOME.route, modifier = if (fullScreen) Modifier else Modifier.padding(padding)) {
             composable(Tab.HOME.route) {
                 DashboardScreen(
                     student = student,
@@ -85,7 +92,14 @@ fun MainShell(
             composable(Tab.EXAMS.route) {
                 ExamsScreen(state, portal::answer, portal::submitExam, portal::retake)
             }
-            composable(Tab.SIMULATOR.route) { DrivingSimulatorScreen(student.id) }
+            composable(Tab.SIMULATOR.route) {
+                DrivingSimulatorScreen(
+                    studentId = student.id,
+                    chase = chase,
+                    onChase = { chase = it },
+                    onOpenTab = { route -> Tab.entries.firstOrNull { it.route == route }?.let { nav.openTab(it) } },
+                )
+            }
         }
     }
 }

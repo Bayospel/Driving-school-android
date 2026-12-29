@@ -53,6 +53,18 @@ keyPassword=...
 - CI does not sign releases. To add that, store the keystore base64-encoded as a secret and decode it in the workflow.
 - **Google Play:** from 31 August 2026 new apps and updates must target API 36, and Play takes an `.aab` (`./gradlew bundleRelease`). This project targets 35, so raise `compileSdk`/`targetSdk` (and the Android Gradle plugin) before submitting.
 
+## The 3D driving test
+
+Seven levels in landscape: Beginner, Learner, Turning roads, Sloping roads, Nigerian bad roads, Muddy road and city traffic. It is built with React Three Fiber and Rapier (source in `web3d/`) and runs inside the app in a WebView, with no internet needed.
+
+The built files in `app/src/main/assets/drive3d/` are committed, so GitHub Actions needs no Node. After changing anything in `web3d/`:
+
+```
+cd web3d && npm install && npm test && npm run build
+```
+
+All levels are open for testing. To unlock them one by one, set `LOCK_LEVELS = true` in `web3d/src/main.jsx` and rebuild.
+
 ## How access control works
 
 Sign in with the website email and password, then enter the account's code once. The database checks payment, code and revocation on every request; the app re-checks each time it comes to the foreground. Missing registration details can be filled in or skipped, and only blank fields are ever written.
