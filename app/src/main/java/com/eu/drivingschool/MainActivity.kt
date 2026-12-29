@@ -6,12 +6,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +35,7 @@ import com.eu.drivingschool.ui.screens.AuthScreen
 import com.eu.drivingschool.ui.screens.CodeScreen
 import com.eu.drivingschool.ui.screens.DetailsScreen
 import com.eu.drivingschool.ui.screens.MainShell
+import com.eu.drivingschool.ui.theme.AppBackground
 import com.eu.drivingschool.ui.theme.EUTheme
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +44,15 @@ class MainActivity : ComponentActivity() {
         // The app is always light, so keep the system bar icons dark.
         val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        setContent { EUTheme { Surface(Modifier.fillMaxSize()) { App() } } }
+        setContent {
+            EUTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize().background(AppBackground),
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                ) { App() }
+            }
+        }
     }
 }
 

@@ -21,6 +21,11 @@ private val Tint = Color(0xFFEDF2FA)
 /** The website's hero gradient, with gold kept to the far edge so white text stays readable. */
 val HeroGradient = Brush.linearGradient(0f to Navy, 0.7f to NavyLight, 1f to Gold)
 
+/** Soft sky blue fading into warm cream: light tints of the brand sky and gold. */
+val AppBackground = Brush.verticalGradient(
+    0f to Color(0xFFDCE7F8), 0.55f to Color(0xFFF3F6FC), 1f to Color(0xFFFFF1CC),
+)
+
 // Light only, to match the website.
 private val Colors = lightColorScheme(
     primary = Navy,
@@ -33,7 +38,7 @@ private val Colors = lightColorScheme(
     onSecondaryContainer = Ink,
     tertiary = Orange,
     onTertiary = Color.White,
-    background = Color.White,
+    background = Color(0xFFF3F6FC),
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
@@ -43,7 +48,7 @@ private val Colors = lightColorScheme(
     surfaceContainerLow = Color(0xFFF7F9FD),
     surfaceContainer = Color(0xFFF4F7FC),
     surfaceContainerHigh = Color(0xFFF0F4FB),
-    surfaceContainerHighest = Tint,
+    surfaceContainerHighest = Color.White, // cards
     outline = Color(0xFF8593AD),
     outlineVariant = Color(0xFFD8DFEB),
 )

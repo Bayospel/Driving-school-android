@@ -24,8 +24,8 @@ enum class ParkingResult { PENDING, PASSED, FAILED }
 enum class SimEvent { FAULT, CHECKPOINT, PASS, FAIL }
 
 data class Controls(
-    val left: Boolean = false,
-    val right: Boolean = false,
+    /** -1 = full left, 1 = full right. */
+    val steer: Float = 0f,
     val gas: Boolean = false,
     val brake: Boolean = false,
 )
@@ -50,6 +50,15 @@ object Course {
         Rect(3.9f, 5.7f, 224.8f, 229.0f),
         Rect(3.9f, 5.7f, 238.0f, 242.2f),
     )
+    private val TRAFFIC_STARTS = listOf(75f, 150f, 215f)
+    const val TRAFFIC_SPEED = 7f
+
+    /** Oncoming cars in the other lane. A pure function of time, ending before the parking area. */
+    fun oncoming(elapsed: Float): List<Rect> = TRAFFIC_STARTS.map { start ->
+        val s = (start - TRAFFIC_SPEED * elapsed + 20f).mod(230f) - 20f
+        Rect(-2.65f, -0.85f, s, s + CAR_LENGTH)
+    }
+
     /** Stretch where leaving the lane to the right is allowed. */
     val PARKING_ZONE = 218f..252f
 }
@@ -69,6 +78,7 @@ data class SimState(
     val signalJudged: Boolean = false,
     val outOfLane: Boolean = false,
     val touching: Boolean = false,
+    val touchingTraffic: Boolean = false,
     val parkingTimeLeft: Float = Course.PARKING_SECONDS,
     val parking: ParkingResult = ParkingResult.PENDING,
     val laneFaults: Int = 0,
@@ -154,7 +164,7 @@ object SimulatorEngine {
         }
 
         // Steering: less lock at speed. The same maths handles reversing, since v is signed.
-        val steer = (if (controls.right) 1f else 0f) - (if (controls.left) 1f else 0f)
+        val steer = controls.steer.coerceIn(-1f, 1f)
         val wheel = steer * MAX_WHEEL / (1f + abs(v) / 3f)
         var heading = state.heading + v * tan(wheel) / WHEELBASE * dt
         // Lane-keeping help on the open road only, so two-button steering stays drivable.
@@ -185,6 +195,21 @@ object SimulatorEngine {
         // Contact ends only once the car has actually moved clear.
         val moved = abs(x - state.x) + abs(s - state.s) > 0.001f
         next = next.copy(x = x, s = s, heading = heading, speed = v, touching = hit || (state.touching && !moved))
+
+        // Oncoming traffic: a crash stops the car and counts once per contact.
+        val body = corners(x, s, heading)
+        val crash = Course.oncoming(next.elapsed).any { car ->
+            body.maxOf { it.first } > car.xMin && body.minOf { it.first } < car.xMax &&
+                body.maxOf { it.second } > car.sMin && body.minOf { it.second } < car.sMax
+        }
+        if (crash && !state.touchingTraffic) {
+            next = next.copy(speed = 0f, collisions = next.collisions + 1, message = "Crash with oncoming car")
+            events += SimEvent.FAULT
+        }
+        next = next.copy(touchingTraffic = crash)
+        if (state.gear == Gear.PARK && controls.gas && state.s < Course.PARKING_APPROACH) {
+            next = next.copy(message = "Shift to D, then hold GAS")
+        }
 
         // Lane departure, counted once per excursion.
         val points = corners(x, s, heading)

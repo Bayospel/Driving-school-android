@@ -13,6 +13,12 @@ data class Student(
     @SerialName("student_code") val studentCode: String = "",
     @SerialName("package") val packageLabel: String = "",
     @SerialName("class_schedule") val classSchedule: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val transmission: String? = null,
+    val branch: String? = null,
+    @SerialName("amount_paid") val amountPaid: Double? = null,
+    @SerialName("balance_due") val balanceDue: Double? = null,
     /** Registration details still blank, by column name. */
     val missing: List<String> = emptyList(),
 )

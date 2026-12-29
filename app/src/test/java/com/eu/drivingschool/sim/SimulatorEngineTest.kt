@@ -58,6 +58,13 @@ class SimulatorEngineTest {
     }
 
     @Test
+    fun hittingOncomingCarCountsOnce() {
+        val car = Course.oncoming(0f).first()
+        val start = SimState(x = -1.75f, s = car.sMin - 3f, gear = Gear.DRIVE, stopJudged = true)
+        assertEquals(1, run(start, Controls(), 0.2f).collisions)
+    }
+
+    @Test
     fun parkingTimesOut() {
         val start = SimState(s = 220f, stopJudged = true, signalJudged = true)
         val end = run(start, Controls(), Course.PARKING_SECONDS + 1f)
@@ -78,7 +85,7 @@ class SimulatorEngineTest {
 
     private fun findReversePark(): SimState? {
         fun reverse(state: SimState, right: Boolean, left: Boolean, ticks: Int) =
-            run(state, Controls(gas = true, right = right, left = left), ticks * 0.1f)
+            run(state, Controls(gas = true, steer = (if (right) 1f else 0f) - (if (left) 1f else 0f)), ticks * 0.1f)
 
         for (startS in 2360..2420 step 5) {
             val start = SimState(s = startS / 10f, gear = Gear.REVERSE, stopJudged = true, signalJudged = true)

@@ -29,6 +29,12 @@ jobs:
             echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY is not set. The APK will not be able to sign in."
           fi
 
+      # Reuse one debug key, so a new APK installs over the old one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
       # Files added from a phone can lose the executable bit.
       - run: chmod +x gradlew
 

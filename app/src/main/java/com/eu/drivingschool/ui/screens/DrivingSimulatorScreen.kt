@@ -1,23 +1,30 @@
 package com.eu.drivingschool.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.Dp
+import com.eu.drivingschool.sim.SimulatorEngine
+import com.eu.drivingschool.ui.theme.Gold
+import kotlin.math.abs
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,9 +76,24 @@ import com.eu.drivingschool.ui.theme.Navy
 import com.eu.drivingschool.ui.theme.Orange
 import kotlin.math.ceil
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Two separate modes: the road-rules test, and an arcade game that does not count towards it. */
 @Composable
 fun DrivingSimulatorScreen(studentId: String) {
+    var chase by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(!chase, { chase = false }, label = { Text("Driving test") })
+            FilterChip(chase, { chase = true }, label = { Text("Night Chase (arcade)") })
+        }
+        Box(Modifier.weight(1f)) { if (chase) ChaseScreen() else DrivingTest(studentId) }
+    }
+}
+
+@Composable
+private fun DrivingTest(studentId: String) {
     val context = LocalContext.current.applicationContext
     val model: SimulatorViewModel = viewModel(
         key = "sim-$studentId",
@@ -107,23 +129,26 @@ fun DrivingSimulatorScreen(studentId: String) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        val timer = if (state.segment == Segment.PARKING) {
-            "  •  ${ceil(state.parkingTimeLeft).toInt()}s"
-        } else {
-            ""
-        }
-        Text("${state.segment.label}$timer", style = MaterialTheme.typography.titleMedium)
-        Text("Score ${state.score}  •  Lane ${state.laneFaults}  •  Red light ${state.redLightFaults}  •  " +
-            "Stop ${state.stopSignFaults}  •  Hits ${state.collisions}", style = MaterialTheme.typography.bodySmall)
-        Text(
-            best?.let { "Best ${it.score} with ${it.faults} faults" } ?: "No best score yet",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Text(state.message, color = MaterialTheme.colorScheme.primary)
+    // Behind-the-car view on the road; overhead view for parking.
+    val overhead = state.s >= Course.PARKING_ZONE.start - 8f
 
+    Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Road(state, Modifier.fillMaxSize())
+            val measurer = rememberTextMeasurer()
+            Canvas(Modifier.fillMaxSize()) {
+                clipRect { if (overhead) drawCourse(state, measurer) else drawRoadView(state, measurer) }
+            }
+            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Chip("SCORE ${state.score}")
+                    Chip("${(abs(state.speed) * 3.6f).toInt()} km/h")
+                    Chip("FAULTS ${state.faults}")
+                }
+                val timer = if (state.segment == Segment.PARKING) "  ${ceil(state.parkingTimeLeft).toInt()}s" else ""
+                Chip(state.segment.label + timer)
+                Chip(state.message)
+                best?.let { Chip("BEST ${it.score} (${it.faults} faults)") }
+            }
             if (state.finished) {
                 Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -131,58 +156,262 @@ fun DrivingSimulatorScreen(studentId: String) {
                             if (state.parking == ParkingResult.PASSED) "PARKING PASSED" else "PARKING FAILED",
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        Text("Score ${state.score}  •  ${state.faults} faults")
+                        Text("Score ${state.score}")
+                        Text("Lane ${state.laneFaults}, red light ${state.redLightFaults}, " +
+                            "stop ${state.stopSignFaults}, crashes ${state.collisions}")
                         Button(onClick = model::restart) { Text("Drive again") }
                     }
                 }
             }
         }
 
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Gear.entries.forEachIndexed { index, gear ->
-                SegmentedButton(
-                    selected = state.gear == gear,
-                    onClick = { model.selectGear(gear) },
-                    shape = SegmentedButtonDefaults.itemShape(index, Gear.entries.size),
-                ) { Text(gear.name.lowercase().replaceFirstChar { it.uppercase() }) }
+        // Dashboard: steering wheel, gear lever, pedals.
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF15181E)).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            SteeringWheel(Modifier.size(140.dp)) { controls = controls.copy(steer = it) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Gear.entries.forEach { gear ->
+                    Box(
+                        Modifier.size(52.dp, 42.dp)
+                            .background(if (state.gear == gear) Gold else Color(0xFF333944), MaterialTheme.shapes.small)
+                            .clickable { model.selectGear(gear) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            gear.name.take(1),
+                            color = if (state.gear == gear) Color.Black else Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                Pedal("BRAKE", Color(0xFFC62828), 110.dp) { controls = controls.copy(brake = it) }
+                Pedal("GAS", Color(0xFF2E7D32), 134.dp) { controls = controls.copy(gas = it) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HoldButton("Left", Modifier.weight(1f)) { controls = controls.copy(left = it) }
-            HoldButton("Right", Modifier.weight(1f)) { controls = controls.copy(right = it) }
-            HoldButton("Brake", Modifier.weight(1f)) { controls = controls.copy(brake = it) }
-            HoldButton("Gas", Modifier.weight(1f)) { controls = controls.copy(gas = it) }
+    }
+}
+
+@Composable
+internal fun Chip(text: String) {
+    Text(
+        text,
+        color = Color.White,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.background(Color(0xB3000000), MaterialTheme.shapes.small)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+/** Touch and slide across the wheel to steer. It centres when released. */
+@Composable
+internal fun SteeringWheel(modifier: Modifier, onSteer: (Float) -> Unit) {
+    val callback by rememberUpdatedState(onSteer)
+    var steer by remember { mutableStateOf(0f) }
+    DisposableEffect(Unit) { onDispose { callback(0f) } }
+    Canvas(
+        modifier.pointerInput(Unit) {
+            fun turn(x: Float) {
+                steer = ((x - size.width / 2f) / (size.width * 0.38f)).coerceIn(-1f, 1f)
+                callback(steer)
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                turn(down.position.x)
+                do {
+                    val event = awaitPointerEvent()
+                    val finger = event.changes.firstOrNull { it.id == down.id }
+                    if (finger != null && finger.pressed) {
+                        turn(finger.position.x)
+                        finger.consume()
+                    }
+                } while (finger?.pressed == true)
+                steer = 0f
+                callback(0f)
+            }
+        },
+    ) {
+        val r = size.minDimension / 2
+        rotate(steer * 110f, center) {
+            drawCircle(Color(0xFF444B58), r * 0.88f, style = Stroke(r * 0.2f))
+            drawLine(Color(0xFF444B58), Offset(center.x - r * 0.85f, center.y), Offset(center.x + r * 0.85f, center.y), r * 0.16f)
+            drawLine(Color(0xFF444B58), center, Offset(center.x, center.y + r * 0.85f), r * 0.16f)
+            drawCircle(Orange, r * 0.24f, center)
+            drawCircle(Gold, r * 0.08f, Offset(center.x, center.y - r * 0.88f))
         }
     }
 }
 
-/** Reports true while a finger is down. Each button tracks its own pointer. */
+/** Reports true while a finger is down. Each pedal tracks its own finger. */
 @Composable
-private fun HoldButton(label: String, modifier: Modifier, onHeld: (Boolean) -> Unit) {
+internal fun Pedal(label: String, color: Color, height: Dp, onHeld: (Boolean) -> Unit) {
     val callback by rememberUpdatedState(onHeld)
+    var down by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { callback(false) } }
-    Surface(
-        modifier = modifier.height(64.dp).pointerInput(Unit) {
-            detectTapGestures(onPress = {
-                callback(true)
-                try {
-                    tryAwaitRelease()
-                } finally {
+    Box(
+        Modifier.size(62.dp, height)
+            .background(if (down) color else color.copy(alpha = 0.7f), MaterialTheme.shapes.medium)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    down = true
+                    callback(true)
+                    do {
+                        val event = awaitPointerEvent()
+                    } while (event.changes.any { it.pressed })
+                    down = false
                     callback(false)
                 }
-            })
-        },
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.medium,
+            },
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Box(contentAlignment = Alignment.Center) { Text(label) }
+        Text(label, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
     }
 }
 
-@Composable
-private fun Road(state: SimState, modifier: Modifier) {
-    val measurer = rememberTextMeasurer()
-    Canvas(modifier) { clipRect { drawCourse(state, measurer) } }
+/** Perspective view from a camera behind and above the car. */
+private fun DrawScope.drawRoadView(state: SimState, measurer: TextMeasurer) {
+    val horizon = size.height * 0.36f
+    val focal = minOf(size.width * 0.95f, size.height * 0.88f)
+    val camS = state.s - 7f
+    val camX = state.x * 0.7f + 0.5f
+    val camH = 3.2f
+    val near = 1.5f
+
+    fun at(x: Float, s: Float, h: Float = 0f): Offset {
+        val z = (s - camS).coerceAtLeast(near)
+        return Offset(size.width / 2 + (x - camX) * focal / z, horizon + (camH - h) * focal / z)
+    }
+    fun shape(color: Color, vararg points: Offset) {
+        val path = Path()
+        path.moveTo(points[0].x, points[0].y)
+        points.drop(1).forEach { path.lineTo(it.x, it.y) }
+        path.close()
+        drawPath(path, color)
+    }
+    fun ground(color: Color, x0: Float, x1: Float, s0: Float, s1: Float) {
+        val from = maxOf(s0, camS + near)
+        if (s1 > from) shape(color, at(x0, from), at(x1, from), at(x1, s1), at(x0, s1))
+    }
+    /** A box from four ground corners: far left, far right, near left, near right. */
+    fun box(color: Color, c: List<Pair<Float, Float>>, h0: Float, h1: Float) {
+        if (c.any { it.second - camS < near }) return
+        val (fl, fr, nl, nr) = c
+        fun p(q: Pair<Float, Float>, h: Float) = at(q.first, q.second, h)
+        fun shade(k: Float) = Color(color.red * k, color.green * k, color.blue * k)
+        shape(shade(0.55f), p(fl, h0), p(fr, h0), p(fr, h1), p(fl, h1))
+        shape(shade(0.7f), p(fl, h0), p(nl, h0), p(nl, h1), p(fl, h1))
+        shape(shade(0.7f), p(fr, h0), p(nr, h0), p(nr, h1), p(fr, h1))
+        shape(color, p(fl, h1), p(fr, h1), p(nr, h1), p(nl, h1))
+        shape(shade(0.85f), p(nl, h0), p(nr, h0), p(nr, h1), p(nl, h1))
+    }
+    fun corners(r: Rect) = listOf(r.xMin to r.sMax, r.xMax to r.sMax, r.xMin to r.sMin, r.xMax to r.sMin)
+    fun vehicle(color: Color, r: Rect) {
+        box(color, corners(r), 0.3f, 1.0f)
+        box(Color(0xFFB3E5FC), corners(Rect(r.xMin + 0.2f, r.xMax - 0.2f, r.sMin + 1f, r.sMax - 1.2f)), 1.0f, 1.55f)
+    }
+
+    val w = Course.LANE_WIDTH
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF5E9BE0), Color(0xFFFFE9B0)), 0f, horizon), size = Size(size.width, horizon))
+    drawRect(Color(0xFF4C8C43), Offset(0f, horizon), Size(size.width, size.height - horizon))
+
+    val far = camS + 130f
+    ground(Color(0xFFB9B4A8), -w - 1.6f, w + 1.6f, camS, far)
+    ground(Color(0xFF3A3A3F), -w, w, camS, far)
+    ground(Color(0xFF3A3A3F), -30f, 30f, Course.SIGNAL_LINE + 1f, Course.SIGNAL_LINE + 8f)
+    ground(Color.White, -w + 0.1f, -w + 0.25f, camS, far)
+    ground(Color.White, w - 0.25f, w - 0.1f, camS, far)
+    var dash = (camS / 6f).toInt() * 6f
+    while (dash < camS + 90f) {
+        ground(Color(0xFFFFD54F), -0.1f, 0.1f, dash, dash + 3f)
+        dash += 6f
+    }
+    ground(Color.White, 0f, w, Course.STOP_LINE, Course.STOP_LINE + 0.5f)
+    ground(Color.White, 0f, w, Course.SIGNAL_LINE, Course.SIGNAL_LINE + 0.5f)
+
+    // Everything standing up is drawn from the farthest to the nearest.
+    val things = mutableListOf<Pair<Float, () -> Unit>>()
+    var i = (camS / 12f).toInt()
+    while (i * 12f < camS + 120f) {
+        val s = i * 12f
+        val index = i
+        for (side in listOf(-1f, 1f)) {
+            things += s to {
+                if (s - camS > near + 4f) {
+                    if ((index + if (side > 0) 1 else 0) % 3 == 0) {
+                        val x0 = if (side > 0) 8f else -14f
+                        val colors = listOf(Color(0xFFE0A458), Color(0xFF8FA8C8), Color(0xFFC97B63))
+                        box(colors[index.mod(3)], corners(Rect(x0, x0 + 6f, s, s + 6f)), 0f, 4f + index.mod(4))
+                    } else {
+                        val x = side * 7f
+                        drawLine(Color(0xFF6D4C41), at(x, s), at(x, s, 1.6f), 0.35f * focal / (s - camS))
+                        drawCircle(Color(0xFF2E7D32), 1.3f * focal / (s - camS), at(x, s, 2.6f))
+                    }
+                }
+            }
+        }
+        i++
+    }
+    things += Course.STOP_LINE to {
+        val z = Course.STOP_LINE - camS
+        if (z > near + 2f) {
+            val x = w + 1.2f
+            drawLine(Color.LightGray, at(x, Course.STOP_LINE), at(x, Course.STOP_LINE, 2f), 0.12f * focal / z)
+            val sign = at(x, Course.STOP_LINE, 2.6f)
+            drawCircle(Color(0xFFD32F2F), 0.8f * focal / z, sign)
+            if (z < 40f) {
+                val text = measurer.measure("STOP", TextStyle(Color.White, 10.sp, FontWeight.Bold))
+                drawText(text, topLeft = Offset(sign.x - text.size.width / 2f, sign.y - text.size.height / 2f))
+            }
+        }
+    }
+    things += Course.SIGNAL_LINE to {
+        val s = Course.SIGNAL_LINE
+        val z = s - camS
+        if (z > near + 2f) {
+            val x = w + 1.2f
+            drawLine(Color.DarkGray, at(x, s), at(x, s, 3f), 0.18f * focal / z)
+            box(Color(0xFF111111), corners(Rect(x - 0.4f, x + 0.4f, s, s + 0.4f)), 3f, 5.4f)
+            listOf(Light.RED to Color.Red, Light.YELLOW to Color.Yellow, Light.GREEN to Color.Green)
+                .forEachIndexed { n, (lamp, color) ->
+                    drawCircle(
+                        if (state.light == lamp) color else color.copy(alpha = 0.2f),
+                        0.3f * focal / z,
+                        at(x, s, 5f - n * 0.75f),
+                    )
+                }
+        }
+    }
+    Course.oncoming(state.elapsed).forEachIndexed { n, car ->
+        val colors = listOf(Color(0xFFF2F2F2), Color(0xFF1976D2), Color(0xFFFFC010))
+        if (car.sMin < camS + 120f) things += car.sMin to { vehicle(colors[n % 3], car) }
+    }
+    things += state.s to {
+        val c = SimulatorEngine.corners(state.x, state.s, state.heading)
+        // corners() order is front right, front left, rear right, rear left.
+        val body = listOf(c[1], c[0], c[3], c[2])
+        box(Color(0xFF15181E), body, 0f, 0.3f)
+        box(Orange, body, 0.3f, 1.0f)
+        fun inset(a: Pair<Float, Float>, b: Pair<Float, Float>, t: Float) =
+            (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t)
+        val cabin = listOf(
+            inset(body[0], body[2], 0.3f), inset(body[1], body[3], 0.3f),
+            inset(body[0], body[2], 0.78f), inset(body[1], body[3], 0.78f),
+        )
+        box(Color(0xFF90CAF9), cabin, 1.0f, 1.55f)
+        val lamp = if (state.gear == Gear.REVERSE) Color.White else Color.Red
+        listOf(0.05f to 0.25f, 0.75f to 0.95f).forEach { (from, to) ->
+            val l = inset(body[2], body[3], from)
+            val r = inset(body[2], body[3], to)
+            shape(lamp, at(l.first, l.second, 0.65f), at(r.first, r.second, 0.65f),
+                at(r.first, r.second, 0.85f), at(l.first, l.second, 0.85f))
+        }
+    }
+    things.sortedByDescending { it.first }.forEach { it.second() }
 }
 
 private fun DrawScope.drawCourse(state: SimState, measurer: TextMeasurer) {
@@ -217,6 +446,7 @@ private fun DrawScope.drawCourse(state: SimState, measurer: TextMeasurer) {
     val bayColor = if (state.parking == ParkingResult.PASSED) Color(0xFF4CAF50) else Color(0xFFFFC400)
     area(Course.BAY, bayColor, Stroke(width = 0.15f * ppm))
     Course.PARKED_CARS.forEach { area(it, Color(0xFF8E9BA8)) }
+    Course.oncoming(state.elapsed).forEach { area(it, Color(0xFF1976D2)) }
 
     // Road markings. The dashes are tied to distance, so they move as the car does.
     vertical(-w, Color.White, 0.12f)

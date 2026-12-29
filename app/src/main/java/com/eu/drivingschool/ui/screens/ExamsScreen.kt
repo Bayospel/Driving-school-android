@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -50,6 +51,12 @@ fun ExamsScreen(
         } else if (state.questions.isEmpty()) {
             item { Text(if (state.loading) "Loading..." else state.error ?: "No questions published yet") }
         } else {
+            item {
+                LinearProgressIndicator(
+                    progress = { state.answers.size.toFloat() / state.questions.size },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             itemsIndexed(state.questions, key = { _, q -> q.id }) { number, question ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {

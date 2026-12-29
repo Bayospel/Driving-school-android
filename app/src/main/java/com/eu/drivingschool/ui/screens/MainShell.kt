@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -28,7 +30,7 @@ import com.eu.drivingschool.ui.PortalViewModel
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     HOME("dashboard", "Home", Icons.Filled.Home),
-    ATTENDANCE("attendance", "Attendance", Icons.Filled.DateRange),
+    ATTENDANCE("attendance", "Classes", Icons.Filled.DateRange),
     BOOKS("books", "Books", Icons.AutoMirrored.Filled.List),
     EXAMS("exams", "Exams", Icons.Filled.CheckCircle),
     SIMULATOR("simulator", "Drive", Icons.Filled.PlayArrow),
@@ -52,6 +54,8 @@ fun MainShell(
     val state by portal.state.collectAsStateWithLifecycle()
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             NavigationBar {
                 Tab.entries.forEach { tab ->
@@ -70,7 +74,7 @@ fun MainShell(
                 DashboardScreen(
                     student = student,
                     state = state,
-                    onLaunchSimulator = { nav.openTab(Tab.SIMULATOR) },
+                    onOpen = { route -> nav.openTab(Tab.entries.first { it.route == route }) },
                     onRefresh = portal::refresh,
                     onSignOut = onSignOut,
                     onCompleteDetails = onCompleteDetails,
