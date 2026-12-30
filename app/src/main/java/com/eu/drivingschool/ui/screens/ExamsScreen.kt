@@ -41,9 +41,10 @@ import kotlinx.coroutines.delay
 private const val PASS_PERCENT = 70
 
 @Composable
-fun ExamsScreen(state: ExamState, exam: ExamViewModel) {
+/** member = enrolled student: the recorded exam with anti-cheat. Everyone else practises. */
+fun ExamsScreen(state: ExamState, exam: ExamViewModel, member: Boolean) {
     when (state.phase) {
-        ExamPhase.RUNNING -> RunningExam(state, exam)
+        ExamPhase.RUNNING -> RunningExam(state, exam, member)
         ExamPhase.SENDING, ExamPhase.STARTING -> Page {
             Text(if (state.phase == ExamPhase.STARTING) "Preparing your questions..." else "Handing in your exam...")
         }
@@ -51,7 +52,7 @@ fun ExamsScreen(state: ExamState, exam: ExamViewModel) {
             state.message?.let { Text(it) }
             Button(onClick = exam::send) { Text("Send my answers") }
         }
-        ExamPhase.READY, ExamPhase.DONE -> StartPage(state, exam::start)
+        ExamPhase.READY, ExamPhase.DONE -> StartPage(state, member, exam::start)
     }
 }
 
@@ -67,7 +68,7 @@ private fun Page(content: @Composable () -> Unit) = LazyColumn(
 
 /** Rules and last result. The screen is pinned before any question is shown. */
 @Composable
-private fun StartPage(state: ExamState, onBegin: () -> Unit) {
+private fun StartPage(state: ExamState, member: Boolean, onBegin: () -> Unit) {
     val context = LocalContext.current
     var pinned by remember { mutableStateOf(isScreenPinned(context)) }
     LaunchedEffect(Unit) {
@@ -93,14 +94,22 @@ private fun StartPage(state: ExamState, onBegin: () -> Unit) {
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Before you start", style = MaterialTheme.typography.titleMedium)
-                Text("• 50 questions in 45 minutes, a different set each time")
-                Text("• The screen is locked to the exam until you submit")
-                Text("• If you minimise, unpin, split the screen or switch off the screen, the exam is submitted at once")
-                Text("• Turn on Do Not Disturb and charge your phone first")
+                Text(if (member) "Before you start" else "Practice test", style = MaterialTheme.typography.titleMedium)
+                Text("• 50 questions in 45 minutes, a new set each time")
+                if (member) {
+                    Text("• The screen is locked to the exam until you submit")
+                    Text("• If you minimise, unpin, split the screen or switch off the screen, the exam is submitted at once")
+                    Text("• Turn on Do Not Disturb and charge your phone first")
+                } else {
+                    Text("• Free to use. No account needed")
+                }
             }
         }
-        if (!pinned) {
+        if (!member) {
+            Button(onClick = onBegin, modifier = Modifier.fillMaxWidth()) {
+                Text(if (state.result == null) "Start practice" else "Try a new set")
+            }
+        } else if (!pinned) {
             Text("Step 1: lock the screen, then accept Android's message.")
             Button(onClick = { pinScreen(context as? Activity) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Lock screen for exam")
@@ -118,10 +127,10 @@ private fun StartPage(state: ExamState, onBegin: () -> Unit) {
 }
 
 @Composable
-private fun RunningExam(state: ExamState, exam: ExamViewModel) {
+private fun RunningExam(state: ExamState, exam: ExamViewModel, member: Boolean) {
     var confirm by remember { mutableStateOf(false) }
     var remaining by remember { mutableStateOf(state.deadline - SystemClock.elapsedRealtime()) }
-    ExamGuard { exam.submit("left") }
+    if (member) ExamGuard { exam.submit("left") }
     BackHandler { confirm = true }
     LaunchedEffect(state.deadline) {
         while (true) {

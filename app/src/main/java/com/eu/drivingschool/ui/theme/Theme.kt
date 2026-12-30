@@ -3,6 +3,11 @@ package com.eu.drivingschool.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.eu.drivingschool.R
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
@@ -19,12 +24,29 @@ private val Ink = Color(0xFF020617)
 private val Tint = Color(0xFFEDF2FA)
 
 /** The website's hero gradient, with gold kept to the far edge so white text stays readable. */
-val HeroGradient = Brush.linearGradient(0f to Navy, 0.7f to NavyLight, 1f to Gold)
 
-/** Soft sky blue fading into warm cream: light tints of the brand sky and gold. */
-val AppBackground = Brush.verticalGradient(
-    0f to Color(0xFFDCE7F8), 0.55f to Color(0xFFF3F6FC), 1f to Color(0xFFFFF1CC),
+/** A plain warm off-white, so content and photographs carry the screen. */
+val AppBackground = Brush.verticalGradient(listOf(Color(0xFFF6F6F3), Color(0xFFF6F6F3)))
+
+/** Bundled, so a phone with a decorative system font does not restyle the app. */
+private val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_semibold, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
 )
+private val Type = Typography().run {
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = Inter), displayMedium = displayMedium.copy(fontFamily = Inter),
+        displaySmall = displaySmall.copy(fontFamily = Inter), headlineLarge = headlineLarge.copy(fontFamily = Inter),
+        headlineMedium = headlineMedium.copy(fontFamily = Inter), headlineSmall = headlineSmall.copy(fontFamily = Inter),
+        titleLarge = titleLarge.copy(fontFamily = Inter), titleMedium = titleMedium.copy(fontFamily = Inter),
+        titleSmall = titleSmall.copy(fontFamily = Inter), bodyLarge = bodyLarge.copy(fontFamily = Inter),
+        bodyMedium = bodyMedium.copy(fontFamily = Inter), bodySmall = bodySmall.copy(fontFamily = Inter),
+        labelLarge = labelLarge.copy(fontFamily = Inter), labelMedium = labelMedium.copy(fontFamily = Inter),
+        labelSmall = labelSmall.copy(fontFamily = Inter),
+    )
+}
 
 // Light only, to match the website.
 private val Colors = lightColorScheme(
@@ -38,7 +60,7 @@ private val Colors = lightColorScheme(
     onSecondaryContainer = Ink,
     tertiary = Orange,
     onTertiary = Color.White,
-    background = Color(0xFFF3F6FC),
+    background = Color(0xFFF6F6F3),
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
@@ -62,5 +84,5 @@ private val Corners = Shapes(
 
 @Composable
 fun EUTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, shapes = Corners, content = content)
+    MaterialTheme(colorScheme = Colors, shapes = Corners, typography = Type, content = content)
 }

@@ -14,6 +14,8 @@ navigation = "2.8.5"
 datastore = "1.1.1"
 desugar = "2.1.4"
 junit = "4.13.2"
+playAds = "24.5.0"
+ump = "3.2.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -34,6 +36,9 @@ supabase-postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
 desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 junit = { module = "junit:junit", version.ref = "junit" }
+supabase-storage = { module = "io.github.jan-tennert.supabase:storage-kt" }
+play-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playAds" }
+ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

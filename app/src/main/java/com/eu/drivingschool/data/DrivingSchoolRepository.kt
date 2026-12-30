@@ -13,6 +13,9 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
+import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.storage
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.StateFlow
 
 object SupabaseProvider {
@@ -23,6 +26,7 @@ object SupabaseProvider {
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
             install(Auth)
             install(Postgrest)
+            install(Storage)
         }
     }
 }
@@ -73,25 +77,41 @@ class DrivingSchoolRepository(private val client: SupabaseClient = SupabaseProvi
             .decodeList()
     }
 
-    suspend fun books(): List<Book> =
-        client.from("driving_books")
-            .select {
+    /** Returns false when Supabase wants the email address confirmed first. */
+    suspend fun signUp(email: String, password: String): Boolean {
+        client.auth.signUpWith(Email) {
+            this.email = email
+            this.password = password
+        }
+        return client.auth.currentSessionOrNull() != null
+    }
+
+    suspend fun requestDeletion() {
+        client.postgrest.rpc("request_account_deletion")
+    }
+
+    /** Titles are public. */
+    suspend fun videos(): List<VideoItem> =
+        client.from("app_videos")
+            .select(Columns.list("id", "title", "description")) {
                 filter { eq("published", true) }
-                order("title", Order.ASCENDING)
+                order("position", Order.ASCENDING)
             }
             .decodeList()
 
-    suspend fun bookProgress(): Map<Long, Float> =
-        client.from("book_progress")
-            .select()
-            .decodeList<BookProgress>()
-            .associate { it.bookId to it.readProgress }
-
-    suspend fun saveProgress(bookId: Long, progress: Float) {
-        client.from("book_progress").upsert(BookProgress(userId(), bookId, progress)) {
-            onConflict = "student_id,book_id"
-        }
+    /** A link that works for two hours. The server refuses it to anyone without access. */
+    suspend fun videoUrl(id: Long): String {
+        val path = client.postgrest.rpc("video_path", VideoRequest(id)).decodeAs<String>()
+        return client.storage.from("course-videos").createSignedUrl(path, 2.hours)
     }
+
+    suspend fun startGuestExam(seen: List<Long>): ExamSession =
+        client.postgrest.rpc("start_guest_exam", GuestExamRequest(seen)).decodeAs()
+
+    suspend fun submitGuestExam(ids: List<Long>, answers: Map<Long, Int>): ExamResult =
+        client.postgrest
+            .rpc("submit_guest_exam", GuestSubmitRequest(ids, answers.mapKeys { it.key.toString() }))
+            .decodeAs()
 
     /** A random set chosen by the server. The answers stay there. */
     suspend fun startExam(): ExamSession =

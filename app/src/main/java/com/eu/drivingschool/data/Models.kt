@@ -39,19 +39,18 @@ data class CodeRequest(@SerialName("p_code") val code: String)
 data class DetailsRequest(@SerialName("p_details") val details: Map<String, String>)
 
 @Serializable
-data class Book(
-    val id: Long,
-    val title: String,
-    val category: String = "",
-    val description: String = "",
-    val chapters: List<String> = emptyList(),
-)
+data class VideoItem(val id: Long, val title: String, val description: String = "")
 
 @Serializable
-data class BookProgress(
-    @SerialName("student_id") val studentId: String,
-    @SerialName("book_id") val bookId: Long,
-    @SerialName("read_progress") val readProgress: Float,
+data class VideoRequest(@SerialName("p_id") val id: Long)
+
+@Serializable
+data class GuestExamRequest(@SerialName("p_seen") val seen: List<Long>)
+
+@Serializable
+data class GuestSubmitRequest(
+    @SerialName("p_ids") val ids: List<Long>,
+    @SerialName("p_answers") val answers: Map<String, Int>,
 )
 
 /** Deliberately has no answer field: the key never leaves the server. */

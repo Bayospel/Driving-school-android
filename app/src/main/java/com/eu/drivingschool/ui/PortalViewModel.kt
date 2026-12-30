@@ -3,12 +3,9 @@ package com.eu.drivingschool.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eu.drivingschool.data.AttendanceRecord
-import com.eu.drivingschool.data.Book
 import com.eu.drivingschool.data.DrivingSchoolRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,8 +16,6 @@ data class PortalState(
     val loading: Boolean = false,
     val error: String? = null,
     val attendance: List<AttendanceRecord> = emptyList(),
-    val books: List<Book> = emptyList(),
-    val progress: Map<Long, Float> = emptyMap(),
 ) {
     val confirmedLessons: Int get() = attendance.count { it.status == "confirmed" }
 
@@ -62,40 +57,12 @@ class PortalViewModel : ViewModel() {
         _state.update { it.copy(loading = true, error = null) }
         jobs += viewModelScope.launch {
             try {
-                coroutineScope {
-                    val attendance = async { repo.attendance() }
-                    val books = async { repo.books() }
-                    val progress = async { repo.bookProgress() }
-                    val a = attendance.await()
-                    val b = books.await()
-                    val p = progress.await()
-                    _state.update {
-                        it.copy(loading = false, attendance = a, books = b, progress = p)
-                    }
-                }
+                val attendance = repo.attendance()
+                _state.update { it.copy(loading = false, attendance = attendance) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = "Could not load your records") }
-            }
-        }
-    }
-
-    fun markRead(book: Book, chaptersRead: Int) {
-        val repo = repository ?: return
-        if (book.chapters.isEmpty()) return
-        val value = chaptersRead.toFloat() / book.chapters.size
-        val previous = _state.value.progress[book.id] ?: 0f
-        _state.update { it.copy(progress = it.progress + (book.id to value)) }
-        jobs += viewModelScope.launch {
-            try {
-                repo.saveProgress(book.id, value)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update {
-                    it.copy(progress = it.progress + (book.id to previous), error = "Progress not saved")
-                }
             }
         }
     }

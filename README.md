@@ -4,8 +4,8 @@ Native Android (Kotlin, Jetpack Compose, Material 3). Package `com.eu.drivingsch
 
 ## 1. Database (the web portal's Lovable Cloud database)
 
-1. In the SQL editor run `supabase/schema_rls.sql`. It adds the code table, books and exam tables, functions, and two triggers on `enrollments`.
-2. Optional: run `supabase/seed_example.sql` for sample books and questions.
+1. In the SQL editor run `supabase/RUN_THIS.sql`. It adds the code table, functions and triggers.
+2. Run `supabase/exam_setup.sql`, then `supabase/public_v8.sql`.
 3. Add the code to the website with `supabase/website_code_snippet.tsx`.
 4. To remove a student's access: `update public.student_app_codes set revoked = true where user_id = '...';`
 5. App secrets: the portal's `VITE_SUPABASE_URL` and publishable (anon) key. Never the service role key.
@@ -53,6 +53,23 @@ keyPassword=...
 - CI does not sign releases. To add that, store the keystore base64-encoded as a secret and decode it in the workflow.
 - **Google Play:** from 31 August 2026 new apps and updates must target API 36, and Play takes an `.aab` (`./gradlew bundleRelease`). This project targets 35, so raise `compileSdk`/`targetSdk` (and the Android Gradle plugin) before submitting.
 
+## Public app, videos and ads
+
+The app opens without an account. Visitors practise the theory test (not recorded, no screen lock) and drive the course. Run `supabase/public_v8.sql` once.
+
+**Videos:** upload the file in Storage > `course-videos`, then add a row:
+
+```sql
+insert into public.app_videos (title, description, storage_path, position)
+values ('Starting the car', 'Seat, mirrors and ignition', 'lesson1.mp4', 1);
+```
+
+Everyone sees the title. Only an enrolled student who has entered their code can play it.
+
+**AdMob:** add the secrets `ADMOB_APP_ID` and `ADMOB_BANNER_ID`. Without them the app shows Google's test ads, which earn nothing. Never tap your own live ads. Create the consent message under Privacy and messaging in AdMob.
+
+**Before Google Play:** publish a privacy policy, declare ads in the Data safety form, raise the target API to 36, and check the Payments policy. Videos unlocked by a payment made outside the app are likely to be rejected, and the app must not link or direct users to pay.
+
 ## Theory exam
 
 Run `supabase/exam_setup.sql`, then the two private question files. The question files contain the answers: keep them off GitHub.
@@ -73,9 +90,9 @@ All levels are open for testing. To unlock them one by one, set `LOCK_LEVELS = t
 
 ## How access control works
 
-Sign in with the website email and password, then enter the account's code once. The database checks payment, code and revocation on every request; the app re-checks each time it comes to the foreground. Missing registration details can be filled in or skipped, and only blank fields are ever written.
+For videos and recorded exams: sign in with the website email and password, then enter the account's code once. The database checks payment, code and revocation on every request; the app re-checks each time it comes to the foreground. Missing registration details can be filled in or skipped, and only blank fields are ever written.
 
-- A first launch needs internet. After that the simulator itself uses no network.
+- The driving test uses no network.
 - Exam marking returns only the total, with five exams an hour.
 
 ## Versions

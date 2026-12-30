@@ -20,6 +20,8 @@ sealed interface GateState {
     data class SignedOut(val message: String? = null, val busy: Boolean = false) : GateState
     data class Unreachable(val message: String) : GateState
     data class NeedsCode(val message: String? = null, val busy: Boolean = false) : GateState
+    /** Signed in, but this account has no course access. */
+    data class Free(val message: String? = null, val busy: Boolean = false) : GateState
     data class Active(
         val student: Student,
         val showDetails: Boolean = false,
@@ -28,7 +30,7 @@ sealed interface GateState {
     ) : GateState
 }
 
-private const val DENIED = "The app is for students who have made a payment. Register and pay on eandudrivingschool.com."
+private const val NO_ACCESS = "This account has no course access. Sign in with the email you gave the school, or ask the school office."
 private const val OFFLINE = "Could not check your enrolment. Check your internet connection."
 
 class SessionViewModel : ViewModel() {
@@ -93,14 +95,15 @@ class SessionViewModel : ViewModel() {
     private suspend fun verify() {
         val repo = repository ?: return
         // Keep the current screen on resume, so a half-typed code or form survives.
-        if (_state.value !is GateState.Active && _state.value !is GateState.NeedsCode) {
+        val keep = _state.value
+        if (keep !is GateState.Active && keep !is GateState.NeedsCode && keep !is GateState.Free) {
             _state.value = GateState.Loading
         }
         try {
             val student = repo.student()
             val current = _state.value
             when {
-                !student.eligible -> signOut(DENIED)
+                !student.eligible -> _state.value = GateState.Free((current as? GateState.Free)?.message)
                 !student.unlocked ->
                     if (current !is GateState.NeedsCode) _state.value = GateState.NeedsCode()
                 current is GateState.Active -> _state.value = current.copy(student = student)
@@ -117,8 +120,43 @@ class SessionViewModel : ViewModel() {
                 _state.value = GateState.NeedsCode("No connection. Try again.")
             }
             // Someone already verified keeps the app (and the offline simulator).
-            if (_state.value !is GateState.Active && _state.value !is GateState.NeedsCode) {
+            val now = _state.value
+            if (now !is GateState.Active && now !is GateState.NeedsCode && now !is GateState.Free) {
                 _state.value = GateState.Unreachable(OFFLINE)
+            }
+        }
+    }
+
+    fun signUp(email: String, password: String) {
+        val repo = repository ?: return
+        if (email.isBlank() || password.length < 8) {
+            _state.value = GateState.SignedOut("Enter your email and a password of at least 8 characters")
+            return
+        }
+        _state.value = GateState.SignedOut(busy = true)
+        viewModelScope.launch {
+            try {
+                if (!repo.signUp(email.trim(), password)) {
+                    _state.value = GateState.SignedOut("Check your email to confirm your account, then sign in.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = GateState.SignedOut("Could not create the account. You may already have one.")
+            }
+        }
+    }
+
+    fun requestDeletion(done: (Boolean) -> Unit) {
+        val repo = repository ?: return
+        viewModelScope.launch {
+            try {
+                repo.requestDeletion()
+                done(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                done(false)
             }
         }
     }
@@ -133,7 +171,7 @@ class SessionViewModel : ViewModel() {
                     "ok" -> verify()
                     "locked" -> _state.value =
                         GateState.NeedsCode("Too many wrong tries. Wait 15 minutes.")
-                    "not_paid" -> signOut(DENIED)
+                    "not_paid" -> _state.value = GateState.Free(NO_ACCESS)
                     "no_code" -> _state.value =
                         GateState.NeedsCode("No code on this account. Contact the school office.")
                     else -> _state.value = GateState.NeedsCode("That code is not correct for this account.")

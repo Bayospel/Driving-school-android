@@ -33,6 +33,11 @@ android {
         versionName = "1.0.0"
         buildConfigField("String", "SUPABASE_URL", quoted(secret("SUPABASE_URL")))
         buildConfigField("String", "SUPABASE_ANON_KEY", quoted(secret("SUPABASE_ANON_KEY")))
+        // Without your own AdMob ids the app shows Google's test ads, which earn nothing.
+        manifestPlaceholders["admobAppId"] =
+            secret("ADMOB_APP_ID").trim().ifBlank { "ca-app-pub-3940256099942544~3347511713" }
+        buildConfigField("String", "ADMOB_BANNER_ID",
+            quoted(secret("ADMOB_BANNER_ID").ifBlank { "ca-app-pub-3940256099942544/9214589741" }))
     }
 
     signingConfigs {
@@ -89,6 +94,9 @@ dependencies {
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.storage)
+    implementation(libs.play.ads)
+    implementation(libs.ump)
     implementation(libs.ktor.client.android)
 
     testImplementation(libs.junit)

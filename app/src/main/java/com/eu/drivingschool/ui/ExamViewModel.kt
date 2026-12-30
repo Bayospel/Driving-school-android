@@ -41,13 +41,17 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     private var job: Job? = null
     private var sessionId = 0L
     private var reason = "closed"
+    private var member = false
+    private var ids = emptyList<Long>()
 
     private val key get() = "pending_$owner"
 
-    fun bind(studentId: String, repo: DrivingSchoolRepository) {
-        if (owner == studentId) return
+    /** ownerId is the student's id, or "guest" for someone practising without access. */
+    fun bind(ownerId: String, isMember: Boolean, repo: DrivingSchoolRepository) {
+        if (owner == ownerId) return
         clear()
-        owner = studentId
+        owner = ownerId
+        member = isMember
         repository = repo
         // An exam cut off by closing the app is handed in with the answers it had.
         if (loadPending()) send()
@@ -66,7 +70,10 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = ExamState(phase = ExamPhase.STARTING)
         job = viewModelScope.launch {
             try {
-                val session = repo.startExam()
+                val seen = store.getString("seen", "").orEmpty().split(",").mapNotNull { it.toLongOrNull() }
+                val session = if (member) repo.startExam() else repo.startGuestExam(seen)
+                ids = session.questions.map { it.id }
+                store.edit().putString("seen", (seen + ids).takeLast(1000).joinToString(",")).apply()
                 sessionId = session.sessionId
                 reason = "closed"
                 _state.value = ExamState(
@@ -111,7 +118,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(phase = ExamPhase.SENDING, message = null) }
         job = viewModelScope.launch {
             try {
-                val result = repo.submitExam(sessionId, answers, reason)
+                val result = if (member) repo.submitExam(sessionId, answers, reason) else repo.submitGuestExam(ids, answers)
                 store.edit().remove(key).apply()
                 _state.value = ExamState(phase = ExamPhase.DONE, result = result)
             } catch (e: CancellationException) {
@@ -135,7 +142,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     /** Kept after every answer, as "session|reason|question:option,question:option". */
     private fun savePending() {
         val answers = _state.value.answers.entries.joinToString(",") { "${it.key}:${it.value}" }
-        store.edit().putString(key, "$sessionId|$reason|$answers").apply()
+        store.edit().putString(key, "$sessionId|$reason|$answers|${ids.joinToString(",")}").apply()
     }
 
     private fun loadPending(): Boolean {
@@ -146,6 +153,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
             val (question, option) = pair.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
             (question.toLongOrNull() ?: return@mapNotNull null) to (option.toIntOrNull() ?: return@mapNotNull null)
         }.toMap()
+        ids = parts.getOrNull(3).orEmpty().split(",").mapNotNull { it.toLongOrNull() }
         _state.value = ExamState(phase = ExamPhase.UNSENT, answers = answers)
         return true
     }

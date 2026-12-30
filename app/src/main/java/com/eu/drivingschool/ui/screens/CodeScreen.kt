@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -31,7 +30,7 @@ import com.eu.drivingschool.ui.GateState
 fun CodeScreen(state: GateState.NeedsCode, onSubmit: (String) -> Unit, onSignOut: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding()
+        modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -42,7 +41,7 @@ fun CodeScreen(state: GateState.NeedsCode, onSubmit: (String) -> Unit, onSignOut
             modifier = Modifier.width(120.dp),
         )
         Text("Enter your app code", style = MaterialTheme.typography.headlineSmall)
-        Text("You will find it on your student page at eandudrivingschool.com.")
+        Text("Enter the code the school gave you for this account.")
         OutlinedTextField(
             value = code,
             onValueChange = { code = it.uppercase() },

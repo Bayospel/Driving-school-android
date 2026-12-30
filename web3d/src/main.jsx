@@ -215,7 +215,7 @@ function SteeringWheel() {
   );
 }
 
-const TABS = [['dashboard', 'Home'], ['attendance', 'Classes'], ['books', 'Books'], ['exams', 'Exams'], ['simulator', 'Drive']];
+const TABS = [['dashboard', 'Home'], ['videos', 'Videos'], ['exams', 'Exam'], ['simulator', 'Drive']];
 
 function newGame(level, road = makeRoad(level)) {
   const sim = createSim(level, road);
