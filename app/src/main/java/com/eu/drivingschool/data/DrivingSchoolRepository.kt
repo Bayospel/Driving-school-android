@@ -93,16 +93,12 @@ class DrivingSchoolRepository(private val client: SupabaseClient = SupabaseProvi
         }
     }
 
-    suspend fun examQuestions(): List<ExamQuestion> =
-        client.from("exam_questions")
-            .select {
-                filter { eq("published", true) }
-                order("position", Order.ASCENDING)
-            }
-            .decodeList()
+    /** A random set chosen by the server. The answers stay there. */
+    suspend fun startExam(): ExamSession =
+        client.postgrest.rpc("start_exam").decodeAs()
 
-    suspend fun gradeExam(answers: Map<Long, Int>): GradeResult =
+    suspend fun submitExam(sessionId: Long, answers: Map<Long, Int>, reason: String): ExamResult =
         client.postgrest
-            .rpc("grade_exam", GradeRequest(answers.mapKeys { it.key.toString() }))
+            .rpc("submit_exam", SubmitExamRequest(sessionId, answers.mapKeys { it.key.toString() }, reason))
             .decodeAs()
 }

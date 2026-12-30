@@ -68,6 +68,49 @@ test('gear cannot be changed while moving', () => {
   assert.equal(r.state.gear, 'D');
 });
 
+test('an automatic creeps in D and R, and the brake holds it', () => {
+  const r = rig();
+  r.gear('D');
+  let z = r.car.z;
+  r.drive(5);
+  assert.ok(r.car.z > z + 3, `did not creep: ${r.car.z - z}`);
+  assert.ok(r.car.speed < 2.2, `crept too fast: ${r.car.speed}`);
+  r.drive(3, { brake: true });
+  z = r.car.z;
+  r.drive(3, { brake: true });
+  assert.ok(Math.abs(r.car.z - z) < 0.02);
+});
+
+test('the gearbox changes up as speed builds, and the pedals are progressive', () => {
+  const r = rig();
+  r.gear('D');
+  r.drive(0.2, { gas: true });
+  assert.ok(r.car.speed < 1, `jumped to ${r.car.speed}`);
+  r.drive(12, { gas: true });
+  assert.ok(r.car.ratio >= 3, `still in gear ${r.car.ratio}`);
+  assert.ok(r.car.speed > 12 && r.car.speed <= 60 / 3.6 + 0.2, `speed ${r.car.speed}`);
+});
+
+test('braking from 50 km/h takes a realistic distance, with the nose dipping', () => {
+  const r = rig();
+  r.gear('D');
+  while (r.car.speed < 50 / 3.6) r.drive(0.1, { gas: true });
+  const z = r.car.z;
+  let dip = 0;
+  while (r.car.speed > 0.1) { r.drive(0.05, { brake: true }); dip = Math.max(dip, r.car.pitch); }
+  const distance = r.car.z - z;
+  assert.ok(distance > 10 && distance < 24, `stopped in ${distance.toFixed(1)} m`);
+  assert.ok(dip > 0.015, `pitch ${dip}`);
+});
+
+test('the body rolls to the outside of a corner', () => {
+  const r = rig();
+  r.gear('D');
+  r.drive(4, { gas: true });
+  r.drive(0.6, { gas: true, steer: -0.6 });   // turning left
+  assert.ok(r.car.roll > 0.008, `roll ${r.car.roll}`);
+});
+
 const at = (s, speed, extra = {}) => ({ s, u: LANE, yaw: 0, speed, touching: false, hole: -1, bump: -1, mud: false, gap: Infinity, ...extra });
 const idle = { gas: false, brake: false };
 const run = (state, from, to, speed, extra) => {

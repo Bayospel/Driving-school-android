@@ -53,6 +53,12 @@ keyPassword=...
 - CI does not sign releases. To add that, store the keystore base64-encoded as a secret and decode it in the workflow.
 - **Google Play:** from 31 August 2026 new apps and updates must target API 36, and Play takes an `.aab` (`./gradlew bundleRelease`). This project targets 35, so raise `compileSdk`/`targetSdk` (and the Android Gradle plugin) before submitting.
 
+## Theory exam
+
+Run `supabase/exam_setup.sql`, then the two private question files. The question files contain the answers: keep them off GitHub.
+
+Each attempt is a random 50 (least seen first), marked on the server, 45 minutes, pass mark 70% (`PASS_PERCENT` in `ExamsScreen.kt`). The screen is pinned during the exam, and leaving it submits automatically.
+
 ## The 3D driving test
 
 Seven levels in landscape: Beginner, Learner, Turning roads, Sloping roads, Nigerian bad roads, Muddy road and city traffic. It is built with React Three Fiber and Rapier (source in `web3d/`) and runs inside the app in a WebView, with no internet needed.
@@ -70,7 +76,7 @@ All levels are open for testing. To unlock them one by one, set `LOCK_LEVELS = t
 Sign in with the website email and password, then enter the account's code once. The database checks payment, code and revocation on every request; the app re-checks each time it comes to the foreground. Missing registration details can be filled in or skipped, and only blank fields are ever written.
 
 - A first launch needs internet. After that the simulator itself uses no network.
-- Exam grading returns only the total, with five attempts an hour.
+- Exam marking returns only the total, with five exams an hour.
 
 ## Versions
 

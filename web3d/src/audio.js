@@ -1,6 +1,6 @@
 // Engine and tyre sound made with Web Audio, so there are no sound files to ship.
 export function createAudio() {
-  let ctx, engine, sub, engineGain, filter, tyreGain, skidGain, master;
+  let ctx, engine, sub, high, engineGain, filter, tyreGain, windGain, skidGain, master;
   let muted = false;
 
   function start() {
@@ -14,7 +14,10 @@ export function createAudio() {
     engine = ctx.createOscillator(); engine.type = 'sawtooth';
     sub = ctx.createOscillator(); sub.type = 'square';
     engine.connect(filter); sub.connect(filter); filter.connect(engineGain); engineGain.connect(master);
-    engine.start(); sub.start();
+    high = ctx.createOscillator(); high.type = 'triangle';
+    const highGain = ctx.createGain(); highGain.gain.value = 0.35;
+    high.connect(highGain); highGain.connect(filter);
+    engine.start(); sub.start(); high.start();
 
     const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -28,6 +31,7 @@ export function createAudio() {
     };
     tyreGain = noise(380, 0.6);
     skidGain = noise(1500, 9);
+    windGain = noise(900, 0.3);
   }
 
   function update(rpm, speed, gas, skid) {
@@ -36,6 +40,8 @@ export function createAudio() {
     const hz = rpm / 30;
     engine.frequency.setTargetAtTime(hz, t, 0.05);
     sub.frequency.setTargetAtTime(hz / 2, t, 0.05);
+    high.frequency.setTargetAtTime(hz * 2.01, t, 0.05);
+    windGain.gain.setTargetAtTime(Math.min((speed * speed) / 280, 1) * 0.06, t, 0.2);
     filter.frequency.setTargetAtTime(350 + rpm * 0.25, t, 0.08);
     engineGain.gain.setTargetAtTime(gas ? 0.11 : 0.05, t, 0.08);
     tyreGain.gain.setTargetAtTime(Math.min(Math.abs(speed) / 14, 1) * 0.09, t, 0.1);

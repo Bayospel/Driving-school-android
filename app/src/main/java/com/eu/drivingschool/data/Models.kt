@@ -62,8 +62,20 @@ data class ExamQuestion(
     val options: List<String>,
 )
 
+/** A new set of questions from start_exam(). */
 @Serializable
-data class GradeRequest(@SerialName("p_answers") val answers: Map<String, Int>)
+data class ExamSession(
+    @SerialName("session_id") val sessionId: Long,
+    val seconds: Int,
+    val questions: List<ExamQuestion>,
+)
 
 @Serializable
-data class GradeResult(val score: Int, val total: Int)
+data class SubmitExamRequest(
+    @SerialName("p_session") val sessionId: Long,
+    @SerialName("p_answers") val answers: Map<String, Int>,
+    @SerialName("p_reason") val reason: String,
+)
+
+@Serializable
+data class ExamResult(val score: Int, val total: Int, val reason: String? = null)

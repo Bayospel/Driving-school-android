@@ -29,6 +29,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.eu.drivingschool.data.Student
+import com.eu.drivingschool.ui.ExamPhase
+import com.eu.drivingschool.ui.ExamViewModel
 import com.eu.drivingschool.ui.PortalViewModel
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -49,6 +51,7 @@ private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
 fun MainShell(
     student: Student,
     portal: PortalViewModel,
+    exam: ExamViewModel,
     onCompleteDetails: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -58,7 +61,11 @@ fun MainShell(
 
     // The 3D driving test takes the whole screen in landscape and draws its own tab bar.
     var chase by rememberSaveable { mutableStateOf(false) }
-    val fullScreen = entry?.destination?.route == Tab.SIMULATOR.route && !chase
+    val examState by exam.state.collectAsStateWithLifecycle()
+    val route = entry?.destination?.route
+    // A running exam also takes the whole screen, so there are no tabs to leave by.
+    val fullScreen = (route == Tab.SIMULATOR.route && !chase) ||
+        (route == Tab.EXAMS.route && examState.phase == ExamPhase.RUNNING)
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -90,7 +97,7 @@ fun MainShell(
             composable(Tab.ATTENDANCE.route) { AttendanceCalendarScreen(state) }
             composable(Tab.BOOKS.route) { BooksScreen(state, portal::markRead) }
             composable(Tab.EXAMS.route) {
-                ExamsScreen(state, portal::answer, portal::submitExam, portal::retake)
+                ExamsScreen(examState, exam)
             }
             composable(Tab.SIMULATOR.route) {
                 DrivingSimulatorScreen(

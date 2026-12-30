@@ -25,6 +25,19 @@ const speckle = (base, dots, n) => (g, w, h) => {
   }
 };
 
+/** A lumpy, soft-edged clump of leaves. */
+function foliage(radius) {
+  const g = new THREE.SphereGeometry(radius, 12, 9);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const lump = 1 + 0.16 * Math.sin(x * 11) * Math.sin(y * 13 + 1) * Math.sin(z * 9 + 2) + 0.09 * Math.sin((x + y + z) * 17);
+    p.setXYZ(i, x * lump, y * lump * 0.9, z * lump);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function buildWorld(level, road) {
   seed = 7;
   const root = new THREE.Group();
@@ -77,7 +90,7 @@ export function buildWorld(level, road) {
   ground.setIndex(new THREE.BufferAttribute(grid.indices, 1));
   ground.computeVertexNormals();
   const grain = canvasTexture(256, 256, speckle('#e6e6e6', ['#bdbdbd', '#ffffff', '#cfcfcf', '#9f9f9f'], 4200), [1, 1]);
-  const groundMesh = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ map: grain, vertexColors: true, roughness: 0.95 }));
+  const groundMesh = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 0.9, vertexColors: true, roughness: 0.93 }));
   groundMesh.receiveShadow = true;
   root.add(groundMesh);
 
@@ -173,7 +186,7 @@ export function buildWorld(level, road) {
     add(new THREE.CylinderGeometry(0.13, 0.2, h, 7), '#6a4a33', x, y + h / 2, z);
     const green = ['#3f6b34', '#4d7c3b', '#5d8a41'][(rand() * 3) | 0];
     for (let i = 0; i < 5; i++) {
-      add(new THREE.IcosahedronGeometry(0.75 + rand() * 0.55, 1), green,
+      add(foliage(0.75 + rand() * 0.55), green,
         x + (rand() - 0.5) * 1.5, y + h + 0.4 + rand() * 1.3, z + (rand() - 0.5) * 1.5);
     }
   };
@@ -214,7 +227,7 @@ export function buildWorld(level, road) {
   }
 
   for (const [color, geos] of bins) {
-    const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true }));
+    const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
     mesh.castShadow = mesh.receiveShadow = true;
     root.add(mesh);
   }

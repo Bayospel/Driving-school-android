@@ -9,3 +9,4 @@ keystore.properties
 *.apk
 *.aab
 web3d/node_modules/
+PRIVATE_*

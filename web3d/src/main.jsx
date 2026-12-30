@@ -6,9 +6,10 @@ import { initPhysics, createSim, trafficPlan, STEP, WHEELS } from './physics.js'
 import { LEVELS, makeRoad } from './levels.js';
 import { newTest, shift, step, instruction, PARK_WARNING } from './rules.js';
 import { createProgress } from './progress.js';
-import { buildWorld, canvasTexture, dispose } from './world.js';
+import { buildWorld, dispose } from './world.js';
 import { carWithWheels, danfo, sedan, wheelMesh, cockpit } from './car.js';
 import { createAudio } from './audio.js';
+import { skyTexture } from './sky.js';
 
 // Provided by the Android app; missing when the page is opened in a browser.
 const bridge = window.EUBridge;
@@ -19,12 +20,6 @@ const progress = createProgress(bridge);
 const controls = { steer: 0, gas: false, brake: false };
 const wheelAngle = { value: 0, held: false };
 
-const sky = () => canvasTexture(16, 512, (g, w, h) => {
-  const s = g.createLinearGradient(0, 0, 0, h);
-  s.addColorStop(0, '#5d93cf'); s.addColorStop(0.45, '#bcd8ef'); s.addColorStop(0.55, '#e8eef2'); s.addColorStop(1, '#e8eef2');
-  g.fillStyle = s; g.fillRect(0, 0, w, h);
-});
-
 /** Camera poses in the car's own space: position, look-at point, field of view. */
 const VIEWS = {
   inside: { pos: new THREE.Vector3(0.36, 1.1, -0.5), look: new THREE.Vector3(0.18, 0.46, 2.4), fov: 66 },
@@ -32,7 +27,8 @@ const VIEWS = {
 };
 
 function Game({ game, inside, running, onHud }) {
-  const { scene, camera, gl } = useThree();
+  const { scene, camera, gl, setDpr } = useThree();
+  const speedCheck = useRef({ time: 0, frames: 0, lowered: false });
   const { level, road } = game.current;
   const world = useMemo(() => buildWorld(level, road), [level, road]);
   useEffect(() => () => dispose(world), [world]);
@@ -50,10 +46,12 @@ function Game({ game, inside, running, onHud }) {
   const sun = useRef();
   const blend = useRef(inside ? 1 : 0);
   const clock = useRef({ acc: 0, frame: 0, hud: 0 });
-  const background = useMemo(sky, []);
+  const background = useMemo(skyTexture, []);
 
   useEffect(() => {
     scene.background = background;
+    scene.environment = background;
+    scene.environmentIntensity = 0.55;
     scene.fog = new THREE.Fog('#dbe7ee', 90, 380);
   }, [scene, background]);
 
@@ -67,7 +65,8 @@ function Game({ game, inside, running, onHud }) {
     c.acc = running ? Math.min(c.acc + delta, 0.1) : 0;
     while (c.acc >= STEP) {
       c.acc -= STEP;
-      if (!wheelAngle.held) wheelAngle.value *= 0.9;
+      // Like a real car, the wheel only swings back on its own while the car is moving.
+      if (!wheelAngle.held) wheelAngle.value *= Math.exp(-Math.min(Math.abs(g.car.speed), 8) * 0.7 * STEP);
       controls.steer = wheelAngle.value / 135;
       g.car = g.sim.advance(g.state, controls);
       const r = step(g.state, g.car, controls, STEP);
@@ -90,7 +89,11 @@ function Game({ game, inside, running, onHud }) {
       rig.traffic[i].position.set(p.x, p.y, p.z);
       rig.traffic[i].rotation.y = p.yaw;
     });
-    rig.interior.userData.update(car.steer, g.state.rpm, car.speed, g.state.gear, road, car.s);
+    // The body and cabin move on the springs; the wheels stay on the road.
+    rig.body.rotation.set(car.pitch, 0, car.roll);
+    rig.interior.rotation.set(car.pitch, 0, car.roll);
+    const gearName = g.state.gear === 'D' && car.ratio ? `D${car.ratio}` : g.state.gear;
+    rig.interior.userData.update(car.steer, g.state.rpm, car.speed, gearName, road, car.s);
     world.userData.setLight(g.state.light);
     audio.update(g.state.rpm, car.speed, controls.gas, controls.brake && Math.abs(car.speed) > 7);
 
@@ -105,7 +108,16 @@ function Game({ game, inside, running, onHud }) {
     rig.car.updateMatrixWorld();
     const local = VIEWS.follow.pos.clone().lerp(VIEWS.inside.pos, k);
     const look = VIEWS.follow.look.clone().lerp(VIEWS.inside.look, k);
+    const tilt = new THREE.Euler(car.pitch * 0.8 * k, 0, car.roll * 0.8 * k);
+    local.applyEuler(tilt);
+    look.applyEuler(tilt);
+    // Road texture through the seat: rougher on broken roads and mud.
+    const rough = car.mud ? 0.0022 : level.bad ? 0.0014 : 0.00035;
+    const shake = Math.min(Math.abs(car.speed), 12) * rough;
+    local.y += Math.sin(car.time * 71) * shake;
+    local.x += Math.sin(car.time * 47) * shake * 0.5;
     camera.position.copy(rig.car.localToWorld(local));
+    camera.up.set(Math.sin(-car.roll * 0.8 * k), Math.cos(car.roll * 0.8 * k), 0);
     camera.lookAt(rig.car.localToWorld(look));
     camera.fov = THREE.MathUtils.lerp(VIEWS.follow.fov, VIEWS.inside.fov, k);
     camera.updateProjectionMatrix();
@@ -122,6 +134,14 @@ function Game({ game, inside, running, onHud }) {
       gl.setRenderTarget(null);
     }
 
+    // Slower phones get a slightly softer picture instead of a jerky one.
+    const check = speedCheck.current;
+    check.time += delta; check.frames++;
+    if (running && check.time > 4) {
+      if (!check.lowered && check.frames / check.time < 34) { check.lowered = true; setDpr(1); }
+      check.time = 0; check.frames = 0;
+    }
+
     if ((c.hud += delta) > 0.1) {
       c.hud = 0;
       onHud({ ...g.state, speed: Math.round(Math.abs(car.speed) * 3.6), car });
@@ -131,10 +151,10 @@ function Game({ game, inside, running, onHud }) {
 
   return (
     <>
-      <hemisphereLight args={['#dcecff', '#59603f', 1.25]} />
+      <hemisphereLight args={['#dcecff', '#59603f', 0.8]} />
       <directionalLight
-        ref={sun} intensity={1.9} color="#fff1da" castShadow
-        shadow-mapSize={[1024, 1024]} shadow-camera-left={-30} shadow-camera-right={30}
+        ref={sun} intensity={2.3} color="#fff1da" castShadow
+        shadow-mapSize={[2048, 2048]} shadow-camera-left={-30} shadow-camera-right={30}
         shadow-camera-top={30} shadow-camera-bottom={-30} shadow-camera-far={90} shadow-bias={-0.0005}
       />
       <primitive object={world} />
@@ -273,7 +293,7 @@ function App() {
   return (
     <div className="app">
       <div className="stage">
-        <Canvas shadows dpr={[1, 1.5]} camera={{ near: 0.08, far: 900 }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+        <Canvas shadows="soft" dpr={[1, 1.75]} camera={{ near: 0.08, far: 900 }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
           <Game key={run} game={game} inside={inside} running={!menu} onHud={setHud} />
         </Canvas>
 
@@ -309,7 +329,7 @@ function App() {
 
         <div className="gears">
           {['P', 'D', 'R'].map((g) => (
-            <button key={g} className={hud.gear === g ? 'on' : ''} onClick={() => select(g)}>{g}</button>
+            <button key={g} className={hud.gear === g ? 'on' : ''} onPointerDown={() => select(g)}>{g}</button>
           ))}
         </div>
 

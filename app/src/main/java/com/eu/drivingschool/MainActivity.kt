@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.eu.drivingschool.ui.ExamViewModel
 import com.eu.drivingschool.ui.GateState
 import com.eu.drivingschool.ui.PortalViewModel
 import com.eu.drivingschool.ui.SessionViewModel
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
 private fun App(
     session: SessionViewModel = viewModel(),
     portal: PortalViewModel = viewModel(),
+    exam: ExamViewModel = viewModel(),
 ) {
     val gate by session.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { session.recheck() }
@@ -70,7 +72,10 @@ private fun App(
             Message("This build has no Supabase settings. Add SUPABASE_URL and SUPABASE_ANON_KEY, then rebuild.")
         }
         is GateState.SignedOut -> {
-            LaunchedEffect(Unit) { portal.clear() }
+            LaunchedEffect(Unit) {
+                portal.clear()
+                exam.clear()
+            }
             AuthScreen(state, session::signIn)
         }
         is GateState.Unreachable -> Centered {
@@ -81,11 +86,14 @@ private fun App(
         is GateState.NeedsCode -> CodeScreen(state, session::submitCode) { session.signOut() }
         is GateState.Active -> {
             val repository = checkNotNull(session.repository)
-            LaunchedEffect(state.student.id) { portal.bind(state.student.id, repository) }
+            LaunchedEffect(state.student.id) {
+                portal.bind(state.student.id, repository)
+                exam.bind(state.student.id, repository)
+            }
             if (state.showDetails) {
                 DetailsScreen(state, session::saveDetails, session::skipDetails)
             } else {
-                MainShell(state.student, portal, session::openDetails) { session.signOut() }
+                MainShell(state.student, portal, exam, session::openDetails) { session.signOut() }
             }
         }
     }

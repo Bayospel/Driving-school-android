@@ -34,6 +34,43 @@ function strut(parent, a, b, thickness, mat) {
   return m;
 }
 
+/** Narrows the cabin towards the roof, as real cars do. */
+function taper(geometry) {
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const height = Math.max(0, p.getY(i) - 0.56);
+    p.setX(i, p.getX(i) * (1 - height * 0.34));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** The lower body, with rounded ends and cut-outs for the wheels. */
+function bodyShell(width) {
+  const s = new THREE.Shape();             // drawn as (z, y)
+  const floor = -0.22;
+  s.moveTo(-1.82, floor);
+  s.absarc(-1.36, floor - 0.1, 0.47, Math.PI - 0.21, 0.21, true);
+  s.lineTo(0.92, floor);
+  s.absarc(1.38, floor - 0.1, 0.47, Math.PI - 0.21, 0.21, true);
+  s.lineTo(2.08, floor);
+  s.quadraticCurveTo(2.24, -0.16, 2.23, 0.12);
+  s.quadraticCurveTo(2.22, 0.36, 1.92, 0.42);
+  s.quadraticCurveTo(1.45, 0.52, 0.95, 0.56);
+  s.lineTo(-1.45, 0.58);
+  s.quadraticCurveTo(-2.05, 0.58, -2.18, 0.46);
+  s.quadraticCurveTo(-2.27, 0.2, -2.2, -0.12);
+  s.quadraticCurveTo(-2.12, floor, -1.82, floor);
+  const bevel = 0.09;
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: width - bevel * 2, curveSegments: 16,
+    bevelEnabled: true, bevelSize: bevel * 0.5, bevelThickness: bevel, bevelSegments: 5,
+  });
+  g.translate(0, 0, -(width - bevel * 2) / 2);
+  g.rotateY(-Math.PI / 2);
+  return g;
+}
+
 export function wheelMesh() {
   const g = new THREE.Group();
   const tyre = put(g, new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, 0.26, 24), std('#141518', 0.9));
@@ -50,13 +87,19 @@ export function wheelMesh() {
 
 export function sedan(color) {
   const root = new THREE.Group();
-  const paint = std(color, 0.35, 0.18);
-  const glass = std('#4a6074', 0.08, 0.35);
-  put(root, profile([[2.2, -0.12], [2.22, 0.28], [1.95, 0.44], [0.95, 0.56], [-1.45, 0.58], [-2.15, 0.5], [-2.22, -0.1], [-1.9, -0.22], [1.9, -0.22]], 1.82, 0.1), paint);
-  put(root, profile([[1.0, 0.54], [0.3, 1.06], [-0.85, 1.08], [-1.55, 0.56]], 1.6, 0.06), glass);
-  put(root, profile([[0.36, 1.02], [0.22, 1.13], [-0.82, 1.15], [-0.94, 1.02]], 1.56, 0.05), paint);
+  const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const glass = std('#6d90ad', 0.03, 0.75);
+  put(root, bodyShell(1.82), paint);
+  put(root, taper(profile([[1.0, 0.53], [0.32, 1.05], [-0.1, 1.12], [-0.85, 1.07], [-1.55, 0.55]], 1.72, 0.09)), glass);
+  put(root, taper(profile([[0.4, 1.03], [0.2, 1.13], [-0.35, 1.17], [-0.85, 1.12], [-1.0, 1.02]], 1.68, 0.07)), paint);
+  // Door seams, handles and a chrome line under the windows.
+  for (const x of [-0.915, 0.915]) {
+    for (const z of [0.78, -0.28, -1.05]) put(root, boxG(0.006, 0.6, 0.012), std('#1b1d21', 0.6), x, 0.2, z);
+    for (const z of [0.0, -0.82]) put(root, boxG(0.02, 0.035, 0.17), std('#d5dae0', 0.2, 0.9), x, 0.4, z);
+    put(root, boxG(0.012, 0.02, 2.5), std('#d5dae0', 0.2, 0.9), x * 0.99, 0.57, -0.28);
+  }
   for (const x of [-0.77, 0.77]) {
-    put(root, boxG(0.07, 0.56, 0.1), paint, x, 0.8, -0.28);
+    put(root, boxG(0.06, 0.52, 0.1), paint, x * 0.99, 0.8, -0.28).rotation.z = Math.sign(x) * 0.27;
     put(root, boxG(0.2, 0.13, 0.12), paint, x * 1.3, 0.66, 0.85);
   }
   for (const x of [-0.6, 0.6]) {
@@ -138,7 +181,7 @@ export function cockpit(mirrorTexture) {
       }
       g.font = '17px sans-serif'; g.fillText(label, cx, 150);
     }
-    g.fillStyle = '#ffc010'; g.font = 'bold 72px sans-serif'; g.fillText(gear, 256, 82);
+    g.fillStyle = '#ffc010'; g.font = `bold ${gear.length > 1 ? 54 : 72}px sans-serif`; g.fillText(gear, 256, 82);
     g.fillStyle = '#9fb0c4'; g.font = '15px sans-serif';
     g.fillText('FUEL', 228, 148); g.fillText('TEMP', 286, 148);
     g.fillStyle = '#35c46a'; g.fillRect(208, 160, 30, 8); g.fillRect(268, 160, 18, 8);
@@ -248,7 +291,7 @@ export function cockpit(mirrorTexture) {
     wheel.rotation.z = steer * 4.5;
     rpmNeedle.rotation.z = -Math.PI * (0.75 + 1.5 * Math.min(rpm / 8000, 1));
     speedNeedle.rotation.z = -Math.PI * (0.75 + 1.5 * Math.min((Math.abs(speed) * 3.6) / 120, 1));
-    lever.rotation.x = { P: 0.3, D: -0.3, R: 0.02 }[gear];
+    lever.rotation.x = { P: 0.3, D: -0.3, R: 0.02 }[gear[0]];
     if (gear !== shown) { shown = gear; drawCluster(gear); }
     if (frame++ % 12 === 0) {             // the road ahead, redrawn a few times a second
       const g = mapCanvas.getContext('2d');

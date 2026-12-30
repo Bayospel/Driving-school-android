@@ -5,8 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.eu.drivingschool.data.AttendanceRecord
 import com.eu.drivingschool.data.Book
 import com.eu.drivingschool.data.DrivingSchoolRepository
-import com.eu.drivingschool.data.ExamQuestion
-import com.eu.drivingschool.data.GradeResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -23,11 +21,6 @@ data class PortalState(
     val attendance: List<AttendanceRecord> = emptyList(),
     val books: List<Book> = emptyList(),
     val progress: Map<Long, Float> = emptyMap(),
-    val questions: List<ExamQuestion> = emptyList(),
-    val answers: Map<Long, Int> = emptyMap(),
-    val result: GradeResult? = null,
-    val grading: Boolean = false,
-    val examError: String? = null,
 ) {
     val confirmedLessons: Int get() = attendance.count { it.status == "confirmed" }
 
@@ -73,13 +66,11 @@ class PortalViewModel : ViewModel() {
                     val attendance = async { repo.attendance() }
                     val books = async { repo.books() }
                     val progress = async { repo.bookProgress() }
-                    val questions = async { repo.examQuestions() }
                     val a = attendance.await()
                     val b = books.await()
                     val p = progress.await()
-                    val q = questions.await()
                     _state.update {
-                        it.copy(loading = false, attendance = a, books = b, progress = p, questions = q)
+                        it.copy(loading = false, attendance = a, books = b, progress = p)
                     }
                 }
             } catch (e: CancellationException) {
@@ -105,34 +96,6 @@ class PortalViewModel : ViewModel() {
                 _state.update {
                     it.copy(progress = it.progress + (book.id to previous), error = "Progress not saved")
                 }
-            }
-        }
-    }
-
-    fun answer(questionId: Long, option: Int) =
-        _state.update { it.copy(answers = it.answers + (questionId to option), examError = null) }
-
-    fun retake() = _state.update { it.copy(answers = emptyMap(), result = null, examError = null) }
-
-    fun submitExam() {
-        val repo = repository ?: return
-        val snapshot = _state.value
-        if (snapshot.grading || snapshot.answers.size < snapshot.questions.size) return
-        _state.update { it.copy(grading = true, examError = null) }
-        jobs += viewModelScope.launch {
-            try {
-                val result = repo.gradeExam(snapshot.answers)
-                _state.update { it.copy(grading = false, result = result) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val text = e.message.orEmpty()
-                val message = when {
-                    "too_many_attempts" in text -> "You have used 5 attempts this hour. Try again later."
-                    "answer_every_question" in text -> "The exam has changed. Refresh and try again."
-                    else -> "Could not grade your exam. Check your connection."
-                }
-                _state.update { it.copy(grading = false, examError = message) }
             }
         }
     }

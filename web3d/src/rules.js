@@ -23,19 +23,8 @@ const say = (s, message) => ({ ...s, message, messageTime: 3 });
 /** P, D and R can only be selected when the car is (almost) still. */
 export function shift(s, gear, speed) {
   if (gear === s.gear) return s;
-  if (Math.abs(speed) > kmh(1.5)) return say(s, 'Stop the car before changing gear');
+  if (Math.abs(speed) > kmh(1.5)) return say(s, 'Hold BRAKE and stop before changing gear');
   return { ...s, gear, message: '', messageTime: 0 };
-}
-
-/** What the pedals do to the wheels. speed is in m/s, positive forwards. */
-export function drivetrain(s, { gas, brake }, speed) {
-  if (s.gear === 'P') return { force: 0, brake: 1, locked: true };
-  if (brake) return { force: 0, brake: 0.55, locked: false };
-  const forward = s.gear === 'D';
-  const limit = forward ? CAR.maxForward : CAR.maxReverse;
-  const along = forward ? speed : -speed;
-  if (gas && along < limit) return { force: forward ? 1 : -0.6, brake: 0, locked: false };
-  return { force: 0, brake: gas ? 0 : 0.03, locked: false }; // light engine braking
 }
 
 export function nextRpm(s, gas, speed, dt) {
@@ -61,7 +50,8 @@ export function corners(u, s, yaw) {
 export function step(prev, car, input, dt) {
   const events = [];
   const level = prev.level;
-  let s = { ...prev, rpm: nextRpm(prev, input.gas, car.speed, dt) };
+  // The gearbox supplies the engine speed; the estimate is for callers without one.
+  let s = { ...prev, rpm: car.rpm ?? nextRpm(prev, input.gas, car.speed, dt) };
   if (s.messageTime > 0) {
     s.messageTime = Math.max(0, s.messageTime - dt);
     if (s.messageTime === 0) s.message = '';

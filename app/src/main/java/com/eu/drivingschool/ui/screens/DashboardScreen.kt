@@ -106,7 +106,7 @@ fun DashboardScreen(
         Text("Quick actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action("Drive", "Practice simulator", Icons.Filled.PlayArrow, Orange, Modifier.weight(1f)) { onOpen("simulator") }
-            Action("Theory test", "${state.questions.size} questions", Icons.Filled.CheckCircle, Navy, Modifier.weight(1f)) { onOpen("exams") }
+            Action("Theory test", "50 questions", Icons.Filled.CheckCircle, Navy, Modifier.weight(1f)) { onOpen("exams") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action("Study", "${state.books.size} books", Icons.AutoMirrored.Filled.List, Sky, Modifier.weight(1f)) { onOpen("books") }

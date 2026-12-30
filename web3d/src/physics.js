@@ -1,12 +1,14 @@
 // Rapier rigid body with four ray-cast wheels (suspension spring, damper and tyre friction).
 import RAPIER from '@dimforge/rapier3d-compat';
 import { LANE, surfaceGrid } from './levels.js';
-import { CAR, drivetrain } from './rules.js';
+import { CAR } from './rules.js';
+import { createPowertrain, resistance } from './powertrain.js';
+import { createLean } from './lean.js';
 
 export const STEP = 1 / 60;
 const MAX_STEER = 0.58;
-const ENGINE = 2600;            // newtons per driven wheel
-const BRAKE = 55;               // braking impulse per wheel per step
+// Braking impulse per wheel per step at full pedal. Most of the braking is at the front.
+const BRAKE = [62, 62, 40, 40];
 export const WHEELS = [         // front-left, front-right, rear-left, rear-right
   [0.82, -0.15, 1.38], [-0.82, -0.15, 1.38], [0.82, -0.15, -1.36], [-0.82, -0.15, -1.36],
 ];
@@ -88,6 +90,12 @@ export function createSim(level, road) {
 
   let time = 0;
   let steer = 0;
+  const powertrain = createPowertrain();
+  const leanStep = createLean();
+  let engine = { rpm: 800, ratio: 0 };
+  let lean = { pitch: 0, roll: 0 };
+  let lastSpeed = 0;
+  let accel = 0;
 
   function touching() {
     return traffic.some((t) => {
@@ -131,6 +139,7 @@ export function createSim(level, road) {
       x: p.x, y: p.y, z: p.z, q, s: p.z, u, yaw: worldYaw - roadYaw,
       speed: v.x * fx + v.y * fy + v.z * fz,
       steer, time, wheels, hole, bump, mud, gap, touching: touching(),
+      rpm: engine.rpm, ratio: engine.ratio, accel, pitch: lean.pitch, roll: lean.roll,
       traffic: traffic.map(pose),
     };
   }
@@ -155,19 +164,26 @@ export function createSim(level, road) {
   /** input = { steer: -1..1 (positive is right), gas, brake } */
   function advance(state, input) {
     const before = read();
-    const cmd = drivetrain(state, input, before.speed);
+    const cmd = powertrain.update(state.gear, input, before.speed, STEP);
+    engine = cmd;
     // Less steering lock at speed keeps the car controllable with a thumb.
     const lock = MAX_STEER / (1 + Math.abs(before.speed) / 14);
-    steer += (-input.steer * lock - steer) * Math.min(1, STEP * 8);
+    steer += (-input.steer * lock - steer) * Math.min(1, STEP * 6);
     for (let i = 0; i < 4; i++) {
       const mud = before.wheels[i].mud;
       vehicle.setWheelFrictionSlip(i, mud ? 0.55 : 2.4);
       vehicle.setWheelSideFrictionStiffness(i, mud ? 0.35 : 1);
       vehicle.setWheelSteering(i, i < 2 ? steer : 0);
-      vehicle.setWheelEngineForce(i, i < 2 ? cmd.force * ENGINE * (mud ? 0.75 : 1) : 0);
-      vehicle.setWheelBrake(i, cmd.brake * BRAKE * (mud ? 0.45 : 1));
+      vehicle.setWheelEngineForce(i, i < 2 ? (cmd.force / 2) * (mud ? 0.75 : 1) : 0);
+      vehicle.setWheelBrake(i, cmd.brake * BRAKE[i] * (mud ? 0.45 : 1));
     }
     body.setLinearDamping(before.mud ? 0.18 : 0);
+    const moving = body.linvel();
+    const pace = Math.hypot(moving.x, moving.z);
+    if (pace > 0.3) {
+      const k = -(resistance(pace) * STEP) / pace;
+      body.applyImpulse({ x: moving.x * k, y: 0, z: moving.z * k }, true);
+    }
     time += STEP;
     moveTraffic(state);
     vehicle.updateVehicle(STEP, undefined, undefined, (c) => c.handle !== chassis.handle);
@@ -180,7 +196,11 @@ export function createSim(level, road) {
       body.setLinvel({ x: 0, y: Math.min(v.y, 0), z: 0 }, true);
       body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     }
-    return read();
+    const now = read();
+    accel += ((now.speed - lastSpeed) / STEP - accel) * 0.15;
+    lastSpeed = now.speed;
+    lean = leanStep(accel, now.speed * body.angvel().y, STEP);
+    return { ...now, accel, ...lean };
   }
 
   return {
