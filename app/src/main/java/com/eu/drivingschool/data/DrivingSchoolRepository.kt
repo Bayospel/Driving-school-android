@@ -67,6 +67,20 @@ class DrivingSchoolRepository(private val client: SupabaseClient = SupabaseProvi
         client.postgrest.rpc("complete_details", DetailsRequest(details))
     }
 
+    suspend fun dashboard(): DashboardInfo = client.postgrest.rpc("app_dashboard").decodeAs()
+
+    suspend fun bookingOptions(): BookingOptions = client.postgrest.rpc("booking_options").decodeAs()
+
+    suspend fun bookings(): List<Booking> = client.postgrest.rpc("my_bookings").decodeAs()
+
+    /** ok, already, taken, bad_date, unavailable or not_student. */
+    suspend fun bookLesson(request: BookRequest): String =
+        client.postgrest.rpc("book_lesson", request).decodeAs()
+
+    suspend fun cancelBooking(id: Long) {
+        client.postgrest.rpc("cancel_booking", BookingId(id))
+    }
+
     suspend fun attendance(): List<AttendanceRecord> {
         val uid = userId()
         return client.from("class_attendance")

@@ -23,21 +23,18 @@ fun quoted(value: String) = "\"" + value.trim().replace("\\", "\\\\").replace("\
 
 android {
     namespace = "com.eu.drivingschool"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.eu.drivingschool"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "2.0.0"
+        // Phones only: the game engine is large, so leave out the emulator builds.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "SUPABASE_URL", quoted(secret("SUPABASE_URL")))
         buildConfigField("String", "SUPABASE_ANON_KEY", quoted(secret("SUPABASE_ANON_KEY")))
-        // Without your own AdMob ids the app shows Google's test ads, which earn nothing.
-        manifestPlaceholders["admobAppId"] =
-            secret("ADMOB_APP_ID").trim().ifBlank { "ca-app-pub-3940256099942544~3347511713" }
-        buildConfigField("String", "ADMOB_BANNER_ID",
-            quoted(secret("ADMOB_BANNER_ID").ifBlank { "ca-app-pub-3940256099942544/9214589741" }))
     }
 
     signingConfigs {
@@ -52,7 +49,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Google's test ads.
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+        }
         release {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-4318946226709527~9994569076"
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-4318946226709527/2311520176\"")
             // Turn on only after testing a minified build on a real phone.
             isMinifyEnabled = false
             // Without keystore.properties the release APK is built unsigned.
@@ -71,7 +75,14 @@ android {
         compose = true
         buildConfig = true
     }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        jniLibs.useLegacyPackaging = true // compressed, so the download is much smaller
+    }
+    // Godot keeps its imported files in assets/.godot, which Android would skip by default.
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
 }
 
 dependencies {
@@ -97,6 +108,8 @@ dependencies {
     implementation(libs.supabase.storage)
     implementation(libs.play.ads)
     implementation(libs.ump)
+    implementation(libs.godot)
+    implementation(libs.androidx.fragment) // GameActivity's parent class
     implementation(libs.ktor.client.android)
 
     testImplementation(libs.junit)

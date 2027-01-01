@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.eu.drivingschool.R
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -20,13 +20,13 @@ val NavyLight = Color(0xFF1A3F7F)
 val Orange = Color(0xFFFF552E)
 val Sky = Color(0xFF638BC8)
 val Gold = Color(0xFFFFC010)
-private val Ink = Color(0xFF020617)
-private val Tint = Color(0xFFEDF2FA)
+private val Night = Color(0xFF07183A)
+private val Panel = Color(0xFF0F2654)
+private val PanelHigh = Color(0xFF173268)
+private val Mist = Color(0xFFB4C3E0)
 
-/** The website's hero gradient, with gold kept to the far edge so white text stays readable. */
-
-/** A plain warm off-white, so content and photographs carry the screen. */
-val AppBackground = Brush.verticalGradient(listOf(Color(0xFFF6F6F3), Color(0xFFF6F6F3)))
+/** The brand navy, deepening towards the bottom of the screen. */
+val AppBackground = Brush.verticalGradient(listOf(Color(0xFF0A2458), Night, Color(0xFF050F26)))
 
 /** Bundled, so a phone with a decorative system font does not restyle the app. */
 private val Inter = FontFamily(
@@ -48,31 +48,31 @@ private val Type = Typography().run {
     )
 }
 
-// Light only, to match the website.
-private val Colors = lightColorScheme(
-    primary = Navy,
+// Dark, in the school's navy, orange, sky blue and gold.
+private val Colors = darkColorScheme(
+    primary = Orange,
     onPrimary = Color.White,
-    primaryContainer = Tint,
-    onPrimaryContainer = Navy,
+    primaryContainer = NavyLight,
+    onPrimaryContainer = Color.White,
     secondary = Sky,
     onSecondary = Color.White,
-    secondaryContainer = Gold,
-    onSecondaryContainer = Ink,
-    tertiary = Orange,
-    onTertiary = Color.White,
-    background = Color(0xFFF6F6F3),
-    onBackground = Ink,
-    surface = Color.White,
-    onSurface = Ink,
-    surfaceVariant = Tint,
-    onSurfaceVariant = Color(0xFF526079),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF7F9FD),
-    surfaceContainer = Color(0xFFF4F7FC),
-    surfaceContainerHigh = Color(0xFFF0F4FB),
-    surfaceContainerHighest = Color.White, // cards
-    outline = Color(0xFF8593AD),
-    outlineVariant = Color(0xFFD8DFEB),
+    secondaryContainer = NavyLight,
+    onSecondaryContainer = Color.White,
+    tertiary = Gold,
+    onTertiary = Night,
+    background = Night,
+    onBackground = Color.White,
+    surface = Panel,
+    onSurface = Color.White,
+    surfaceVariant = PanelHigh,
+    onSurfaceVariant = Mist,
+    surfaceContainerLowest = Night,
+    surfaceContainerLow = Panel,
+    surfaceContainer = Panel,
+    surfaceContainerHigh = PanelHigh,
+    surfaceContainerHighest = Panel, // cards
+    outline = Color(0xFF6C82AE),
+    outlineVariant = Color(0xFF28427A),
 )
 
 // The website's radius is 0.875rem (14 dp).

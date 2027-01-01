@@ -78,3 +78,50 @@ data class SubmitExamRequest(
 
 @Serializable
 data class ExamResult(val score: Int, val total: Int, val reason: String? = null)
+
+@Serializable
+data class DashboardInfo(
+    @SerialName("total_classes") val totalClasses: Int? = null,
+    @SerialName("theory_best") val theoryBest: Int? = null,
+    @SerialName("licence_stage") val licenceStage: Int = 0,
+    @SerialName("licence_note") val licenceNote: String = "",
+)
+
+@Serializable
+data class Branch(val id: Long, val name: String, val detail: String = "")
+
+@Serializable
+data class Instructor(
+    val id: Long,
+    val name: String,
+    val about: String = "",
+    @SerialName("branch_id") val branchId: Long? = null,
+)
+
+@Serializable
+data class BookingOptions(
+    val branches: List<Branch> = emptyList(),
+    val instructors: List<Instructor> = emptyList(),
+    val times: List<String> = emptyList(),
+)
+
+@Serializable
+data class Booking(
+    val id: Long,
+    val date: String,
+    val time: String,
+    val status: String,
+    val branch: String,
+    val instructor: String? = null,
+)
+
+@Serializable
+data class BookRequest(
+    @SerialName("p_branch") val branch: Long,
+    @SerialName("p_instructor") val instructor: Long?,
+    @SerialName("p_date") val date: String,
+    @SerialName("p_time") val time: String,
+)
+
+@Serializable
+data class BookingId(@SerialName("p_id") val id: Long)

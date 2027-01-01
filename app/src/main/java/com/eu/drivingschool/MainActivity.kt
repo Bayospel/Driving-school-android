@@ -31,8 +31,8 @@ import com.eu.drivingschool.ui.theme.EUTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app is always light, so keep the system bar icons dark.
-        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        // The app is always dark, so keep the system bar icons light.
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Ads.start(this)
         setContent {

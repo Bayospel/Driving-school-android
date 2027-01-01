@@ -1,3 +1,4 @@
 <resources>
     <color name="launcher_background">#FFFFFF</color>
+    <color name="night">#07183A</color>
 </resources>

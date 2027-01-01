@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,26 @@ fun AccountScreen(gate: GateState, session: SessionViewModel) {
             Text(gate.student.fullName, style = MaterialTheme.typography.headlineSmall)
             gate.student.email?.let { Text(it) }
             Text("Course access is active.")
+            Panel(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "Student ID" to gate.student.studentCode,
+                        "Package" to gate.student.packageLabel,
+                        "Class schedule" to gate.student.classSchedule,
+                        "Transmission" to gate.student.transmission,
+                        "Branch" to gate.student.branch,
+                        "Balance due" to gate.student.balanceDue?.let { "₦%,.0f".format(it) },
+                    ).forEach { (label, value) ->
+                        if (!value.isNullOrBlank()) {
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(value)
+                        }
+                    }
+                }
+            }
+            if (gate.student.missing.isNotEmpty()) {
+                Button(onClick = session::openDetails, Modifier.fillMaxWidth()) { Text("Finish your registration") }
+            }
             OutlinedButton(onClick = { session.signOut() }, Modifier.fillMaxWidth()) { Text("Sign out") }
             var confirm by remember { mutableStateOf(false) }
             var note by remember { mutableStateOf<String?>(null) }
@@ -59,4 +81,7 @@ fun AccountScreen(gate: GateState, session: SessionViewModel) {
 
 @Composable
 private fun Page(content: @Composable () -> Unit) =
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) { content() }

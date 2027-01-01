@@ -66,7 +66,7 @@ values ('Starting the car', 'Seat, mirrors and ignition', 'lesson1.mp4', 1);
 
 Everyone sees the title. Only an enrolled student who has entered their code can play it.
 
-**AdMob:** add the secrets `ADMOB_APP_ID` and `ADMOB_BANNER_ID`. Without them the app shows Google's test ads, which earn nothing. Never tap your own live ads. Create the consent message under Privacy and messaging in AdMob.
+**AdMob:** debug builds show Google's test ads; release builds use the live ids in `app/build.gradle.kts`. Rewarded unit (not wired in yet): `ca-app-pub-4318946226709527/7960121032`. Never tap your own live ads. Create the consent message under Privacy and messaging in AdMob.
 
 **Before Google Play:** publish a privacy policy, declare ads in the Data safety form, raise the target API to 36, and check the Payments policy. Videos unlocked by a payment made outside the app are likely to be rejected, and the app must not link or direct users to pay.
 
@@ -92,9 +92,16 @@ All levels are open for testing. To unlock them one by one, set `LOCK_LEVELS = t
 
 For videos and recorded exams: sign in with the website email and password, then enter the account's code once. The database checks payment, code and revocation on every request; the app re-checks each time it comes to the foreground. Missing registration details can be filled in or skipped, and only blank fields are ever written.
 
-- The driving test uses no network.
 - Exam marking returns only the total, with five exams an hour.
 
 ## Versions
 
 Kotlin 2.1.20 (Compose compiler and serialization plugins use the same version), AGP 8.7.3, Gradle 8.11.1, supabase-kt 3.1.4, Ktor 3.1.2. Upgrade Kotlin, Ktor and supabase-kt together.
+
+## App layout (version 2)
+
+Tabs: Dashboard, Bookings, 3D Lab, Account. Run `supabase/portal_v9.sql` after `public_v8.sql`; the comments at its end show how staff add instructors, set lessons per package, confirm bookings and update licence status.
+
+The 3D simulator is the Godot 4.7 project in `game/`. Its exported files are committed in `app/src/main/assets`, so CI needs no Godot. After changing the game run `sh tools/export-game.sh`. It plays inside the app through `GameActivity`.
+
+`app/src/main/res/drawable-nodpi/training_car.png` is a placeholder render. Replace it with a photo of a school car (transparent background) under the same name.

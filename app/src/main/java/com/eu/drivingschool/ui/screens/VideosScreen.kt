@@ -56,7 +56,6 @@ fun VideosScreen(repository: DrivingSchoolRepository, hasAccess: Boolean, onUnlo
     BackHandler(enabled = playing != null) { playing = null }
 
     Column(Modifier.fillMaxSize()) {
-        Text("Course videos", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineSmall)
         playing?.let { (video, url) ->
             androidx.compose.runtime.key(url) {
                 AndroidView(

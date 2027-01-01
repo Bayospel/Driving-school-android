@@ -3,10 +3,10 @@ package com.eu.drivingschool.ui.screens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -14,10 +14,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,10 +34,10 @@ import com.eu.drivingschool.ui.PortalViewModel
 import com.eu.drivingschool.ui.SessionViewModel
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    HOME("dashboard", "Home", Icons.Filled.Home),
-    VIDEOS("videos", "Videos", Icons.Filled.Star),
-    EXAMS("exams", "Exam", Icons.Filled.CheckCircle),
-    SIMULATOR("simulator", "Drive", Icons.Filled.PlayArrow),
+    HOME("dashboard", "Dashboard", Icons.Filled.Home),
+    BOOKINGS("bookings", "Bookings", Icons.Filled.DateRange),
+    LAB("lab", "3D Lab", Icons.Filled.PlayArrow),
+    ACCOUNT("account", "Account", Icons.Filled.Person),
 }
 
 private fun NavHostController.open(route: String) = navigate(route) {
@@ -56,14 +54,13 @@ fun MainShell(gate: GateState, session: SessionViewModel, portal: PortalViewMode
     val examState by exam.state.collectAsStateWithLifecycle()
     val student = (gate as? GateState.Active)?.student
 
-    // The driving test and a running exam take the whole screen, without tabs or ads.
-    var chase by rememberSaveable { mutableStateOf(false) }
+    // A running exam takes the whole screen.
     val route = entry?.destination?.route
-    val fullScreen = (route == Tab.SIMULATOR.route && !chase) ||
-        (route == Tab.EXAMS.route && examState.phase == ExamPhase.RUNNING)
-    // No ad beside an enrolled student's exam: the screen is locked there.
-    val showAd = !fullScreen && (route == Tab.HOME.route || route == Tab.VIDEOS.route ||
-        (route == Tab.EXAMS.route && student == null))
+    val fullScreen = route == "exams" && examState.phase == ExamPhase.RUNNING
+    // Ads are for visitors only: enrolled students have paid for their course.
+    val showAd = !fullScreen && student == null && (route == "dashboard" || route == "videos" || route == "exams")
+    val go: (String) -> Unit = { to -> if (Tab.entries.any { it.route == to }) nav.open(to) else nav.navigate(to) }
+    val back: () -> Unit = { nav.popBackStack() }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -71,11 +68,12 @@ fun MainShell(gate: GateState, session: SessionViewModel, portal: PortalViewMode
         bottomBar = {
             if (!fullScreen) Column {
                 if (showAd) AdBanner()
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
-                            onClick = { nav.open(tab.route) },
+                            // Dashboard always means the dashboard itself, not the last page opened from it.
+                            onClick = { if (tab == Tab.HOME) nav.popBackStack("dashboard", false) else nav.open(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(tab.label, maxLines = 1) },
                         )
@@ -85,29 +83,37 @@ fun MainShell(gate: GateState, session: SessionViewModel, portal: PortalViewMode
         },
     ) { padding ->
         NavHost(nav, startDestination = Tab.HOME.route, modifier = if (fullScreen) Modifier else Modifier.padding(padding)) {
-            composable(Tab.HOME.route) {
-                HomeScreen(
-                    student = student,
-                    classes = state.attendancePercent?.let { "$it% attendance" },
-                    onOpen = { nav.open(it) },
-                    onCompleteDetails = session::openDetails,
-                )
+            composable("dashboard") {
+                LaunchedEffect(student?.id) { if (student != null) portal.refresh() }
+                DashboardScreen(student, state, go)
             }
-            composable("account") { AccountScreen(gate, session) }
-            composable("attendance") { AttendanceCalendarScreen(state) }
-            composable(Tab.VIDEOS.route) {
+            composable("bookings") {
                 session.repository?.let { repository ->
-                    VideosScreen(repository, hasAccess = student != null, onUnlock = { nav.open("account") })
+                    BookingsScreen(student, repository, onSignIn = { nav.open("account") })
                 }
             }
-            composable(Tab.EXAMS.route) { ExamsScreen(examState, exam, member = student != null) }
-            composable(Tab.SIMULATOR.route) {
-                DrivingSimulatorScreen(
-                    studentId = student?.id ?: "guest",
-                    chase = chase,
-                    onChase = { chase = it },
-                    onOpenTab = { nav.open(it) },
-                )
+            composable("lab") { LabScreen() }
+            composable("account") { AccountScreen(gate, session) }
+            composable("licence") { LicenceScreen(student, state.dashboard, back) }
+            composable("attendance") {
+                Column {
+                    TopBar("Attendance", back)
+                    AttendanceCalendarScreen(state)
+                }
+            }
+            composable("videos") {
+                Column {
+                    TopBar("Course videos", back)
+                    session.repository?.let { repository ->
+                        VideosScreen(repository, hasAccess = student != null, onUnlock = { nav.open("account") })
+                    }
+                }
+            }
+            composable("exams") {
+                Column {
+                    if (!fullScreen) TopBar("Highway code quiz", back)
+                    ExamsScreen(examState, exam, member = student != null)
+                }
             }
         }
     }

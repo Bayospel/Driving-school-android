@@ -3,6 +3,7 @@ package com.eu.drivingschool.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eu.drivingschool.data.AttendanceRecord
+import com.eu.drivingschool.data.DashboardInfo
 import com.eu.drivingschool.data.DrivingSchoolRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -16,6 +17,7 @@ data class PortalState(
     val loading: Boolean = false,
     val error: String? = null,
     val attendance: List<AttendanceRecord> = emptyList(),
+    val dashboard: DashboardInfo = DashboardInfo(),
 ) {
     val confirmedLessons: Int get() = attendance.count { it.status == "confirmed" }
 
@@ -55,6 +57,16 @@ class PortalViewModel : ViewModel() {
     fun refresh() {
         val repo = repository ?: return
         _state.update { it.copy(loading = true, error = null) }
+        jobs += viewModelScope.launch {
+            try {
+                val info = repo.dashboard()
+                _state.update { it.copy(dashboard = info) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The dashboard still works without it.
+            }
+        }
         jobs += viewModelScope.launch {
             try {
                 val attendance = repo.attendance()

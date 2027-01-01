@@ -8,5 +8,6 @@ keystore.properties
 *.iml
 *.apk
 *.aab
-web3d/node_modules/
 PRIVATE_*
+game/.godot/
+game/build/

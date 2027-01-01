@@ -1,0 +1,30 @@
+class_name Missions
+## from/to are fractions of the lap. "to" below "from" means it wraps past the start.
+
+const LIST := [
+	{"title": "First drive", "goal": "Hold BRAKE, tap D and drive to the green gate.",
+		"from": 0.01, "to": 0.10, "par": 30, "reward": 60},
+	{"title": "Stop at the sign", "goal": "Come to a full stop at the STOP sign, then drive to the gate.",
+		"from": 0.01, "to": 0.14, "par": 45, "reward": 80, "stops": [0.08]},
+	{"title": "Town speed", "goal": "Reach the gate without going over 50 km/h.",
+		"from": 0.02, "to": 0.24, "par": 70, "reward": 100, "limit": 50},
+	{"title": "Cone weave", "goal": "Weave round the cones without touching one.",
+		"from": 0.01, "to": 0.16, "par": 45, "reward": 120, "cones": [0.04, 0.065, 0.09, 0.115]},
+	{"title": "Traffic lights", "goal": "Stop at red. Go on green.",
+		"from": 0.24, "to": 0.48, "par": 80, "reward": 130, "lights": [0.31, 0.43]},
+	{"title": "Parallel parking", "goal": "Reverse into the yellow bay, stop straight and select P.",
+		"from": 0.085, "to": 0.10, "par": 60, "reward": 180, "park": 0.07},
+	{"title": "Hill road", "goal": "Cross the hill. Stop at the sign on top without rolling back.",
+		"from": 0.40, "to": 0.66, "par": 90, "reward": 160, "stops": [0.52]},
+	{"title": "Bad road", "goal": "Cross the broken road below 30 km/h there.",
+		"from": 0.66, "to": 0.82, "par": 70, "reward": 170, "rough_limit": 30},
+	{"title": "Mud crossing", "goal": "Get through the mud and stay on the road.",
+		"from": 0.80, "to": 0.95, "par": 60, "reward": 180},
+	{"title": "Busy road", "goal": "Share the road with traffic. Stay in the right lane.",
+		"from": 0.02, "to": 0.45, "par": 120, "reward": 220, "traffic": 8, "limit": 60},
+	{"title": "Night delivery", "goal": "Deliver across town at night, with traffic and lights.",
+		"from": 0.24, "to": 0.70, "par": 140, "reward": 280, "traffic": 6, "lights": [0.33], "night": true},
+	{"title": "Truck licence", "goal": "Drive the cargo truck a full lap: stop, lights and traffic.",
+		"from": 0.02, "to": 0.99, "par": 220, "reward": 500, "traffic": 7, "stops": [0.14],
+		"lights": [0.38], "vehicle": "cargo"},
+]
