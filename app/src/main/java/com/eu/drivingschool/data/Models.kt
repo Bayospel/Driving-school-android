@@ -125,3 +125,35 @@ data class BookRequest(
 
 @Serializable
 data class BookingId(@SerialName("p_id") val id: Long)
+
+/** A class the branch supervisor marked, with their comment. */
+@Serializable
+data class ClassNote(
+    val id: Long,
+    val date: String,
+    val present: Boolean,
+    val comment: String = "",
+    val updated: String = "",
+)
+
+/** branch is null for everyone who is not a supervisor. */
+@Serializable
+data class SupervisorInfo(val branch: String? = null)
+
+@Serializable
+data class ClassStudent(
+    val id: String,
+    val name: String,
+    val code: String = "",
+    @SerialName("package") val packageLabel: String = "",
+    /** null until marked today */
+    val present: Boolean? = null,
+    val comment: String = "",
+)
+
+@Serializable
+data class MarkRequest(
+    @SerialName("p_student") val student: String,
+    @SerialName("p_present") val present: Boolean,
+    @SerialName("p_comment") val comment: String,
+)

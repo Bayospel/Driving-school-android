@@ -1,5 +1,6 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,7 @@ fun AccountScreen(gate: GateState, session: SessionViewModel) {
                 }
             }
             if (gate.student.missing.isNotEmpty()) {
-                Button(onClick = session::openDetails, Modifier.fillMaxWidth()) { Text("Finish your registration") }
+                ActionButton("Finish your registration", session::openDetails, Modifier.fillMaxWidth())
             }
             OutlinedButton(onClick = { session.signOut() }, Modifier.fillMaxWidth()) { Text("Sign out") }
             var confirm by remember { mutableStateOf(false) }

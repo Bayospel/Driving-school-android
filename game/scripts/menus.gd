@@ -12,6 +12,7 @@ const ORANGE := Color("ff552e")
 
 var save: Save
 var page := ""
+var _sheet := -1  # which page of missions is open
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,26 +93,42 @@ func home(note := "") -> void:
 
 func missions() -> void:
 	page = "missions"
-	var column := _clear("Missions")
+	const PER := 8
+	var sheets := ceili(Missions.LIST.size() / float(PER))
+	if _sheet < 0:
+		# Open on the sheet holding the next mission to do.
+		_sheet = 0
+		for i in Missions.LIST.size():
+			if save.unlocked(i):
+				_sheet = i / PER
+	var column := _clear("Missions   %d of %d" % [_sheet + 1, sheets])
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(grid)
-	for i in Missions.LIST.size():
+	for i in range(_sheet * PER, mini((_sheet + 1) * PER, Missions.LIST.size())):
 		var m: Dictionary = Missions.LIST[i]
 		var got := save.stars_for(i)
 		var status := "Locked"
 		if save.unlocked(i):
 			status = "Stars %d of 3" % got if got else "%d coins" % m.reward
 		var b := _button("%d. %s\n%s" % [i + 1, m.title, status], func(): mission_chosen.emit(i),
-			ORANGE if save.unlocked(i) and got == 0 else NAVY, Vector2(0, 112))
+			ORANGE if save.unlocked(i) and got == 0 else NAVY, Vector2(0, 180))
 		b.disabled = not save.unlocked(i)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 25)
+		b.add_theme_font_size_override("font_size", 24)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		grid.add_child(b)
-	_row(column).add_child(_button("Back", home))
+	var row := _row(column)
+	var back := _button("Previous", func(): _sheet -= 1; missions())
+	back.disabled = _sheet == 0
+	row.add_child(back)
+	row.add_child(_button("Home", home))
+	var next := _button("Next", func(): _sheet += 1; missions())
+	next.disabled = _sheet >= sheets - 1
+	row.add_child(next)
 
 func garage() -> void:
 	page = "garage"
@@ -145,7 +162,7 @@ func result(level: int, passed: bool, earned: int, won: int, reason: String) -> 
 	var lines := [["Passed!" if passed else "Failed", 56], [reason, 30]]
 	if passed:
 		lines.append(["Stars %d of 3    +%d coins" % [earned, won], 36])
-		lines.append(["Stars: finish, no mistakes, beat %d seconds" % Missions.LIST[level].par, 22])
+		lines.append(["Stars: finish, no mistakes, beat %d seconds" % Missions.par(Missions.LIST[level]), 22])
 	for line in lines:
 		var l := _label(line[0], line[1])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -162,6 +179,10 @@ func briefing(level: int, start: Callable) -> void:
 	var m: Dictionary = Missions.LIST[level]
 	var column := _clear("Mission %d: %s" % [level + 1, m.title])
 	_space(column)
+	var length := 0.0 if m.has("park") else Missions.metres(m)
+	var facts := _label("%s%d coins" % ["%.1f km   " % (length / 1000.0) if length else "", m.reward], 26, false, Color("ffc010"))
+	facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(facts)
 	var goal := _label(m.goal, 34)
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

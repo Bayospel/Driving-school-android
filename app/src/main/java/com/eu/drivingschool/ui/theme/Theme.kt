@@ -1,5 +1,10 @@
 package com.eu.drivingschool.ui.theme
 
+import android.content.Context
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -25,8 +30,26 @@ private val Panel = Color(0xFF0F2654)
 private val PanelHigh = Color(0xFF173268)
 private val Mist = Color(0xFFB4C3E0)
 
-/** The brand navy, deepening towards the bottom of the screen. */
-val AppBackground = Brush.verticalGradient(listOf(Color(0xFF0A2458), Night, Color(0xFF050F26)))
+/** Dark or light, remembered on the phone. */
+object ThemeState {
+    var dark by mutableStateOf(true)
+        private set
+
+    fun load(context: Context) {
+        dark = context.getSharedPreferences("look", Context.MODE_PRIVATE).getBoolean("dark", true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        dark = value
+        context.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putBoolean("dark", value).apply()
+    }
+}
+
+private val DarkBackground = Brush.verticalGradient(listOf(Color(0xFF0A2458), Night, Color(0xFF050F26)))
+private val LightBackground = Brush.verticalGradient(listOf(Color(0xFFF7F9FF), Color(0xFFEAF0FB), Color(0xFFDFE7F7)))
+
+/** The brand navy at night, a pale sky by day. */
+val AppBackground: Brush get() = if (ThemeState.dark) DarkBackground else LightBackground
 
 /** Bundled, so a phone with a decorative system font does not restyle the app. */
 private val Inter = FontFamily(
@@ -75,6 +98,33 @@ private val Colors = darkColorScheme(
     outlineVariant = Color(0xFF28427A),
 )
 
+// The same school colours on a pale ground. Gold is deepened so that it can be read.
+private val LightColors = lightColorScheme(
+    primary = Color(0xFFD93A16),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6E2FF),
+    onPrimaryContainer = Navy,
+    secondary = Color(0xFF2B5AA8),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD6E2FF),
+    onSecondaryContainer = Navy,
+    tertiary = Color(0xFF8A5A00),
+    onTertiary = Color.White,
+    background = Color(0xFFF4F7FF),
+    onBackground = Navy,
+    surface = Color.White,
+    onSurface = Navy,
+    surfaceVariant = Color(0xFFE6EDFB),
+    onSurfaceVariant = Color(0xFF47587A),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFE6EDFB),
+    surfaceContainerHighest = Color.White,
+    outline = Color(0xFF7486AC),
+    outlineVariant = Color(0xFFC9D4EA),
+)
+
 // The website's radius is 0.875rem (14 dp).
 private val Corners = Shapes(
     small = RoundedCornerShape(10.dp),
@@ -84,5 +134,5 @@ private val Corners = Shapes(
 
 @Composable
 fun EUTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, shapes = Corners, typography = Type, content = content)
+    MaterialTheme(colorScheme = if (ThemeState.dark) Colors else LightColors, shapes = Corners, typography = Type, content = content)
 }

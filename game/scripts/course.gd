@@ -24,6 +24,13 @@ var _lights: Array = []  # {i, red, lamps, passed, offset}
 var _traffic: Array = []  # {node, at, speed}
 var _cooldown := {}  # rule -> seconds until it can count again
 var _bay := Transform3D()
+var _steps: Array = []  # {kind, i, marker}
+var _step := 0
+var _dwell := 0.0
+var _people: Array = []  # {node, i, across, walking, done}
+var _slow: Array = []  # {node, at, passed}
+var _speed_was := 0.0
+var _sample_left := 0.25
 
 func setup(p_road: Road, p_car: Car, p_mission: Dictionary) -> void:
 	road = p_road
@@ -32,6 +39,12 @@ func setup(p_road: Road, p_car: Car, p_mission: Dictionary) -> void:
 	var n := road.samples.size()
 	_last = road.nearest(car.position)
 	goal = wrapi(_index(mission.to) - _index(mission.from), 0, n)
+	for s: Array in mission.get("steps", []):
+		_add_step(s[0], _index(s[1]))
+	for f: float in mission.get("crossings", []):
+		_add_crossing(_index(f))
+	for f: float in mission.get("slow", []):
+		_add_slow(_index(f))
 	for f: float in mission.get("stops", []):
 		_add_stop(_index(f))
 	for f: float in mission.get("lights", []):
@@ -47,8 +60,8 @@ func setup(p_road: Road, p_car: Car, p_mission: Dictionary) -> void:
 		_build_gate(_index(mission.to))
 	car.body_entered.connect(_hit)
 
-func _index(f: float) -> int:
-	return int(f * road.samples.size()) % road.samples.size()
+func _index(metres: float) -> int:
+	return road.index_at(metres)
 
 func _forward(i: int) -> Vector3:
 	return (road.samples[(i + 1) % road.samples.size()] - road.samples[i]).normalized()
@@ -135,9 +148,15 @@ func _vehicle_box(model: String) -> AnimatableBody3D:
 	shape.shape = box
 	shape.position.y = 0.95
 	body.add_child(shape)
-	var look: Node3D = load("res://models/vehicles/vehicle-truck-%s.glb" % model).instantiate()
-	look.scale = Vector3.ONE * Car.MODEL_SCALE
-	body.add_child(look)
+	var mine := "res://models/custom/vehicles/traffic%d.glb" % (1 + ["red", "green", "yellow", "purple"].find(model))
+	if ResourceLoader.exists(mine):
+		var own: Node3D = load(mine).instantiate()
+		Models.fit(own, 4.0)
+		body.add_child(own)
+	else:
+		var look: Node3D = load("res://models/vehicles/vehicle-truck-%s.glb" % model).instantiate()
+		look.scale = Vector3.ONE * Car.MODEL_SCALE
+		body.add_child(look)
 	add_child(body)
 	return body
 
@@ -174,6 +193,121 @@ func _build_bay(i: int) -> void:
 		var other := _vehicle_box("red" if s > 0 else "green")
 		other.transform = Transform3D(_bay.basis, centre + _forward(i) * 5.8 * s)
 
+func _person(shirt: Color, move := "idle") -> Node3D:
+	var node := Node3D.new()
+	# Your own people (models/custom/people/person1.glb ...) are used when present.
+	var mine := []
+	for k in range(1, 13):
+		var path := "res://models/custom/people/person%d.glb" % k
+		if ResourceLoader.exists(path):
+			mine.append(path)
+	if not mine.is_empty():
+		var body: Node3D = load(mine[(_people.size() + _steps.size()) % mine.size()]).instantiate()
+		Models.stand(body, 1.75)
+		node.add_child(body)
+		_animate(body, move)
+		add_child(node)
+		return node
+	for part in [[Vector3(0.18, 0.8, 0.18), Vector3(-0.13, 0.4, 0), Color("22304d")],
+			[Vector3(0.18, 0.8, 0.18), Vector3(0.13, 0.4, 0), Color("22304d")],
+			[Vector3(0.52, 0.65, 0.3), Vector3(0, 1.12, 0), shirt]]:
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = part[0]
+		mesh.mesh = box
+		mesh.material_override = Road.material(part[2])
+		mesh.position = part[1]
+		node.add_child(mesh)
+	var head := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.17
+	ball.height = 0.34
+	head.mesh = ball
+	head.material_override = Road.material(Color("6b4430"))
+	head.position = Vector3(0, 1.64, 0)
+	node.add_child(head)
+	add_child(node)
+	return node
+
+## Plays the model's walking or standing animation, if it has one.
+func _animate(body: Node, move: String) -> void:
+	for player: AnimationPlayer in body.find_children("*", "AnimationPlayer", true, false):
+		for clip in player.get_animation_list():
+			if move in String(clip).to_lower():
+				player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+				player.play(clip)
+				return
+
+## A passenger or drop point beside the driver's lane, with a marked place to stop.
+func _add_step(kind: String, i: int) -> void:
+	var marker := Node3D.new()
+	add_child(marker)
+	var color := Color("22c55e") if kind == "pick" else Color("38bdf8")
+	var pad := _box(Vector3(3.6, 0.03, 7.0), _point(i, -2.45, 0.05), Color(color, 1.0).darkened(0.25), _yaw(i), true)
+	pad.reparent(marker)
+	var sign_at := _point(i, -Road.HALF_WIDTH - 1.2)
+	_box(Vector3(0.14, 3.2, 0.14), sign_at + Vector3.UP * 1.6, Color("9aa0a8")).reparent(marker)
+	_box(Vector3(1.1, 0.6, 0.1), sign_at + Vector3.UP * 3.3, color, _yaw(i), true).reparent(marker)
+	var person: Node3D = null
+	if kind == "pick":
+		person = _person(Color("f59e0b"))
+		person.position = _point(i, -Road.HALF_WIDTH - 0.5)
+		person.rotation.y = atan2(road.side(i).x, road.side(i).z)  # facing the road
+		person.reparent(marker)
+	marker.visible = _steps.is_empty()
+	_steps.append({"kind": kind, "i": i, "marker": marker})
+
+func _add_crossing(i: int) -> void:
+	for k in 7:
+		_box(Vector3(0.7, 0.03, 2.6), _point(i, -4.2 + k * 1.4, 0.06), Color("f4f4ee"), _yaw(i), true)
+	_sign(wrapi(i - 10, 0, road.samples.size()), "SLOW", Color("b45309"))
+	var person := _person(Color("c026d3") if _people.size() % 2 == 0 else Color("0d9488"), "walk")
+	person.position = _point(i, -6.4)
+	person.rotation.y = atan2(road.side(i).x, road.side(i).z)  # facing the way they cross
+	_people.append({"node": person, "i": i, "across": -6.4, "walking": false, "done": false})
+
+func _add_slow(i: int) -> void:
+	var body := _vehicle_box("yellow")
+	var load_box := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.1, 1.5, 2.4)
+	load_box.mesh = box
+	load_box.material_override = Road.material(Color("b08457"))
+	load_box.position = Vector3(0, 2.1, -0.7)
+	body.add_child(load_box)
+	var t := {"node": body, "at": float(i), "passed": false}
+	_slow.append(t)
+	_move_slow(t, 0.0)
+
+func _move_slow(t: Dictionary, delta: float) -> void:
+	var n := road.samples.size()
+	var behind := wrapi(int(t.at) - road.nearest(car.global_position), -n / 2, n / 2)
+	var off := Vector2(car.global_position.x, car.global_position.z)
+	var lane := _point(wrapi(int(t.at) - behind, 0, n), -2.45)
+	# It waits rather than drive into the back of the learner.
+	var blocked := behind < 0 and behind > -9 and off.distance_to(Vector2(lane.x, lane.z)) < 2.4
+	if not blocked:
+		t.at = fposmod(t.at + 4.0 * delta / Road.STEP, n)
+	var i := int(t.at)
+	var p: Vector3 = _point(i, -2.45).lerp(_point((i + 1) % n, -2.45), t.at - i)
+	t.node.transform = Transform3D(Basis.looking_at(_forward(i), Vector3.UP, true), p)
+
+## What to do next and how far it is, for the screen.
+func objective() -> String:
+	var here := road.nearest(car.global_position)
+	var n := road.samples.size()
+	if _step < _steps.size():
+		var s: Dictionary = _steps[_step]
+		var gap := maxi(0, wrapi(s.i - here, -20, n - 20))
+		return "%s %d m" % ["Pick up" if s.kind == "pick" else "Drop off", int(gap * Road.STEP)]
+	for t in _slow:
+		if not t.passed:
+			return "Overtake the lorry"
+	return "Gate %d m" % int(metres_left())
+
+func seconds_left() -> int:
+	return int(maxf(0.0, mission.get("time_limit", 0) - time))
+
 func say(text: String) -> void:
 	message = text
 	_message_left = 2.5
@@ -183,6 +317,8 @@ func fault(rule: String, text: String, rest := 4.0) -> void:
 		return
 	_cooldown[rule] = rest
 	faults += 1
+	if OS.is_debug_build() and OS.has_environment("FAULTS"):
+		print("fault %s at %d m, %.0f km/h" % [text, road.nearest(car.global_position) * Road.STEP, car.forward_speed() * 3.6])
 	say("%s  (%d of %d)" % [text, faults, MAX_FAULTS])
 	if faults >= MAX_FAULTS:
 		_end(false, "Too many mistakes")
@@ -204,7 +340,7 @@ func _end(passed: bool, reason: String) -> void:
 	over = true
 	var earned := 0
 	if passed:
-		earned = 1 + int(faults == 0) + int(time <= mission.par)
+		earned = 1 + int(faults == 0) + int(time <= Missions.par(mission))
 	ended.emit(passed, earned, reason)
 
 func _physics_process(delta: float) -> void:
@@ -216,8 +352,16 @@ func _physics_process(delta: float) -> void:
 	_message_left -= delta
 	if _message_left <= 0:
 		message = ""
+	var waiting := _people.filter(func(w): return w.walking and absf(w.across) < 5.0)
 	for t in _traffic:
-		_move_traffic(t, delta)
+		var held := false
+		for w in waiting:
+			var ahead := wrapi(int(t.at) - w.i, -road.samples.size() / 2, road.samples.size() / 2)
+			held = held or (ahead > 1 and ahead < 7)
+		if not held:
+			_move_traffic(t, delta)
+	for t in _slow:
+		_move_slow(t, delta)
 
 	var n := road.samples.size()
 	var i := road.nearest(car.global_position)
@@ -227,11 +371,58 @@ func _physics_process(delta: float) -> void:
 	var kmh := speed * 3.6
 	var off := Vector2(road.samples[i].x - car.global_position.x, road.samples[i].z - car.global_position.z).length()
 
+	if mission.has("time_limit") and time > mission.time_limit:
+		_end(false, "Out of time")
+		return
+	for w in _people:
+		if w.done:
+			continue
+		var gap := wrapi(w.i - i, -n / 2, n / 2)
+		if not w.walking and gap >= 0 and gap <= 24:
+			w.walking = true
+		if w.walking:
+			w.across += 1.8 * delta
+			w.node.position = _point(w.i, w.across)
+			w.done = w.across >= 6.4
+		var local: Vector3 = car.global_transform.affine_inverse() * w.node.global_position
+		if absf(local.x) < car.spec.body.x / 2 + 0.25 and absf(local.z) < car.spec.body.z / 2 + 0.25:
+			_end(false, "You hit a person")
+			return
+	for t in _slow:
+		if not t.passed and wrapi(i - int(t.at), -n / 2, n / 2) >= 6:
+			t.passed = true
+			say("Clean overtake" if faults == 0 else "Overtaken")
+	if mission.get("smooth", false):
+		_sample_left -= delta
+		if _sample_left <= 0.0:
+			_sample_left = 0.25
+			if _speed_was > 4.0 and (_speed_was - speed) / 0.25 > 7.0:
+				fault("harsh", "Too harsh: brake gently with a passenger")
+			_speed_was = speed
+	if _step < _steps.size():
+		var step: Dictionary = _steps[_step]
+		var gap := wrapi(step.i - i, -n / 2, n / 2)
+		if gap >= -4 and gap <= 4 and speed < 0.4:
+			_dwell += delta
+			say("Passenger getting in..." if step.kind == "pick" else "Dropping off...")
+			if _dwell >= 1.5:
+				_dwell = 0.0
+				step.marker.visible = false
+				_step += 1
+				say("Well done. Carry on")
+				if _step < _steps.size():
+					_steps[_step].marker.visible = true
+		else:
+			_dwell = 0.0
+			if gap < -8 and gap > -40:
+				_end(false, "You drove past the stop")
+				return
+
 	if off > Road.HALF_WIDTH + 0.6:
 		fault("offroad", "Stay on the road")
 	if mission.has("limit") and kmh > mission.limit + 2.0:
 		fault("speed", "Too fast: the limit is %d" % mission.limit)
-	if mission.has("rough_limit") and Road.surface_at(float(i) / n) == "rough" and kmh > mission.rough_limit + 2.0:
+	if mission.has("rough_limit") and road.surface(i) == "rough" and kmh > mission.rough_limit + 2.0:
 		fault("rough", "Slow down on the bad road")
 
 	for s in _stops:
@@ -266,7 +457,12 @@ func _physics_process(delta: float) -> void:
 			else:
 				say("Good. Now select P")
 	elif progress >= goal:
-		_end(true, "You reached the gate")
+		if _step < _steps.size():
+			_end(false, "You still had a stop to make")
+		elif _slow.any(func(t): return not t.passed):
+			_end(false, "You did not overtake")
+		else:
+			_end(true, "You reached the gate")
 
 ## Sample to aim the gold marker at, or -1 for none. Used by the screen too.
 func metres_left() -> float:

@@ -1,5 +1,6 @@
 package com.eu.drivingschool.data
 
+import kotlin.coroutines.cancellation.CancellationException
 import com.eu.drivingschool.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -81,14 +82,44 @@ class DrivingSchoolRepository(private val client: SupabaseClient = SupabaseProvi
         client.postgrest.rpc("cancel_booking", BookingId(id))
     }
 
+    /** The portal's own records, with the supervisor's record taking the place of the same day. */
     suspend fun attendance(): List<AttendanceRecord> {
         val uid = userId()
-        return client.from("class_attendance")
+        val portal: List<AttendanceRecord> = client.from("class_attendance")
             .select(Columns.list("id", "class_date", "status", "note")) {
                 filter { eq("user_id", uid) }
                 order("class_date", Order.DESCENDING)
             }
             .decodeList()
+        val notes = try {
+            classNotes()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList() // attendance_v10.sql has not been run yet
+        }
+        val marked = notes.map { it.date }.toSet()
+        val fromSupervisor = notes.map {
+            AttendanceRecord("note-${it.id}", it.date, if (it.present) "confirmed" else "absent", it.comment)
+        }
+        return (fromSupervisor + portal.filter { it.dateIso.take(10) !in marked }).sortedByDescending { it.dateIso }
+    }
+
+    suspend fun classNotes(): List<ClassNote> = client.postgrest.rpc("my_class_notes").decodeAs()
+
+    suspend fun supervisorBranch(): String? =
+        client.postgrest.rpc("supervisor_me").decodeAs<SupervisorInfo>().branch
+
+    suspend fun supervisorStudents(): List<ClassStudent> = client.postgrest.rpc("supervisor_students").decodeAs()
+
+    /** ok, not_supervisor, not_in_branch or bad_input. */
+    suspend fun supervisorMark(request: MarkRequest): String =
+        client.postgrest.rpc("supervisor_mark", request).decodeAs()
+
+    /** The signed-in account, after any saved session has loaded. Used by the background check. */
+    suspend fun restoredUserId(): String? {
+        client.auth.awaitInitialization()
+        return client.auth.currentUserOrNull()?.id
     }
 
     /** Returns false when Supabase wants the email address confirmed first. */

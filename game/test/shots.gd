@@ -16,26 +16,28 @@ func wait(frames: int) -> void:
 	for i in frames:
 		await physics_frame
 
+func place(metres: float) -> void:
+	main.car.global_transform = main.road.spawn(main.road.index_at(metres), 0.5)
+	main.car.linear_velocity = Vector3.ZERO
+	await wait(40)
+	main._place_camera(1.0)
+
 func run() -> void:
 	main = load("res://main.tscn").instantiate()
 	main.save.path = "user://shots.json"
 	root.add_child(main)
 	await process_frame
 	main.save.coins = 850
-	main.save.stars = {"0": 3, "1": 2, "2": 1}
-	main.menus.home("Daily bonus: +50 coins")
-	await shot("home")
+	main.save.stars = {}
+	for i in 9:
+		main.save.stars[str(i)] = 3
 	main.menus.missions()
 	await shot("missions")
-	main.menus.garage()
-	await shot("garage")
-	for item in [[0, "gate", "sedan"], [3, "cones", "farm"], [5, "park", "offroad"], [10, "night", "sport"], [1, "inside", "sedan"]]:
-		main.save.vehicle = item[2]
+	for item in [[6, "passenger", 136], [7, "market", 712], [9, "expressway", 1035], [10, "bridge", 1740],
+			[12, "village", 2205], [13, "hills", 2640], [14, "rain", 70], [5, "roundabout", 505], [19, "town", 330]]:
 		main.start(item[0])
-		await wait(70)
-		if item[1] == "inside":
-			main.inside = true
-			main._place_camera(1.0)
+		await wait(30)
+		await place(item[2])
 		await shot(item[1])
 	DirAccess.remove_absolute("user://shots.json")
 	quit()

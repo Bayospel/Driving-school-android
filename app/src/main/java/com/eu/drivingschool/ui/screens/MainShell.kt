@@ -1,16 +1,23 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.GlassBar
+import com.eu.drivingschool.ui.motion.IconShape
+import com.eu.drivingschool.ui.motion.ThemeSwitch
+import com.eu.drivingschool.ui.motion.ActionButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import kotlin.coroutines.cancellation.CancellationException
+import com.eu.drivingschool.ui.motion.touchRing
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -33,11 +39,11 @@ import com.eu.drivingschool.ui.GateState
 import com.eu.drivingschool.ui.PortalViewModel
 import com.eu.drivingschool.ui.SessionViewModel
 
-private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    HOME("dashboard", "Dashboard", Icons.Filled.Home),
-    BOOKINGS("bookings", "Bookings", Icons.Filled.DateRange),
-    LAB("lab", "3D Lab", Icons.Filled.PlayArrow),
-    ACCOUNT("account", "Account", Icons.Filled.Person),
+private enum class Tab(val route: String, val label: String, val icon: IconShape) {
+    HOME("dashboard", "Dashboard", IconShape.HOME),
+    BOOKINGS("bookings", "Bookings", IconShape.CALENDAR),
+    LAB("lab", "3D Lab", IconShape.WHEEL),
+    ACCOUNT("account", "Account", IconShape.PERSON),
 }
 
 private fun NavHostController.open(route: String) = navigate(route) {
@@ -63,21 +69,16 @@ fun MainShell(gate: GateState, session: SessionViewModel, portal: PortalViewMode
     val back: () -> Unit = { nav.popBackStack() }
 
     Scaffold(
+        modifier = Modifier.touchRing(MaterialTheme.colorScheme.tertiary),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             if (!fullScreen) Column {
                 if (showAd) AdBanner()
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    Tab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            // Dashboard always means the dashboard itself, not the last page opened from it.
-                            onClick = { if (tab == Tab.HOME) nav.popBackStack("dashboard", false) else nav.open(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, maxLines = 1) },
-                        )
-                    }
+                GlassBar(Tab.entries.map { it.label to it.icon }, Tab.entries.indexOfFirst { it.route == route }) { index ->
+                    val tab = Tab.entries[index]
+                    // Dashboard always means the dashboard itself, not the last page opened from it.
+                    if (tab == Tab.HOME) nav.popBackStack("dashboard", false) else nav.open(tab.route)
                 }
             }
         },
@@ -93,8 +94,20 @@ fun MainShell(gate: GateState, session: SessionViewModel, portal: PortalViewMode
                 }
             }
             composable("lab") { LabScreen() }
-            composable("account") { AccountScreen(gate, session) }
+            composable("account") { AccountTab(gate, session, onRegister = { nav.navigate("supervisor") }) }
+            composable("supervisor") {
+                Column {
+                    TopBar("Take attendance", back)
+                    session.repository?.let { SupervisorScreen(it) }
+                }
+            }
             composable("licence") { LicenceScreen(student, state.dashboard, back) }
+            composable("register") {
+                Column {
+                    TopBar("Register record", back)
+                    RegisterScreen(student, onFinish = session::openDetails)
+                }
+            }
             composable("attendance") {
                 Column {
                     TopBar("Attendance", back)
@@ -116,5 +129,36 @@ fun MainShell(gate: GateState, session: SessionViewModel, portal: PortalViewMode
                 }
             }
         }
+    }
+}
+
+/** The account page, with the theme switch and, for supervisors, the way to the register. */
+@Composable
+private fun AccountTab(gate: GateState, session: SessionViewModel, onRegister: () -> Unit) {
+    val signedIn = gate is GateState.Active || gate is GateState.Free || gate is GateState.NeedsCode
+    var branch by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(signedIn) {
+        branch = if (!signedIn) null else try {
+            session.repository?.supervisorBranch()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Appearance", Modifier.weight(1f))
+            ThemeSwitch()
+        }
+        branch?.let {
+            ActionButton(
+                if (it == "*") "Take attendance (all branches)" else "Take attendance ($it)",
+                onRegister,
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
+        Box(Modifier.weight(1f)) { AccountScreen(gate, session) }
     }
 }

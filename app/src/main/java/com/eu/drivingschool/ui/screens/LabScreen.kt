@@ -1,5 +1,6 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ActionButton
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -11,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,11 +60,12 @@ fun LabScreen() {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(MaterialTheme.shapes.large),
             )
-            Button(
+            ActionButton(
+                "Start 3D simulation",
                 onClick = { context.startActivity(Intent(context, GameActivity::class.java)) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-            ) { Text("Start 3D simulation") }
+                color = MaterialTheme.colorScheme.secondary,
+            )
             names.forEachIndexed { index, name ->
                 val stars = game.stars[index] ?: 0
                 Panel(Modifier.fillMaxWidth()) {

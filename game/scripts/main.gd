@@ -13,15 +13,18 @@ var env: Environment
 var inside := false
 var level := -1  # -1 is free drive
 var free_metres := 0.0
+var raining := false
+var rain := CPUParticles3D.new()
 
 func _ready() -> void:
 	_sky()
 	road = Road.new()
 	add_child(road)
-	camera.far = 600
+	camera.far = 520
 	camera.fov = 68
 	add_child(camera)
 	add_child(sound)
+	_build_rain()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(controls)
@@ -70,7 +73,7 @@ func _sky() -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color("cfe3f5")
 	env.fog_depth_begin = 120
-	env.fog_depth_end = 500
+	env.fog_depth_end = 480
 	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
@@ -88,7 +91,43 @@ func _night(on: bool) -> void:
 	env.ambient_light_energy = 0.30 if on else 0.65
 	env.fog_light_color = Color("0b1024") if on else Color("cfe3f5")
 
+func _build_rain() -> void:
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.015, 0.5, 0.015)
+	var m := Road.material(Color(0.8, 0.86, 0.95, 0.5))
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop.material = m
+	rain.mesh = drop
+	rain.amount = 500
+	rain.lifetime = 0.7
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(16, 1, 16)
+	rain.direction = Vector3.DOWN
+	rain.spread = 2.0
+	rain.gravity = Vector3.ZERO
+	rain.initial_velocity_min = 18.0
+	rain.initial_velocity_max = 22.0
+	rain.emitting = false
+	rain.visible = false
+	add_child(rain)
+
+func _rain(on: bool) -> void:
+	raining = on
+	rain.emitting = on
+	rain.visible = on
+	if on:
+		env.background_energy_multiplier = 0.55
+		env.fog_light_color = Color("8a93a3")
+		env.fog_depth_begin = 30
+		env.fog_depth_end = 260
+		sun.light_energy = 0.4
+	else:
+		env.fog_depth_begin = 120
+		env.fog_depth_end = 480
+
 func _leave() -> void:
+	_rain(false)
 	sound.stop()
 	controls.visible = false
 	controls.release_all()
@@ -133,7 +172,7 @@ func start(p_level: int) -> void:
 	var id: String = mission.get("vehicle", save.vehicle)
 	car = Car.new()
 	car.setup(id)
-	var from := int(float(mission.get("from", 0.01)) * road.samples.size())
+	var from := road.index_at(mission.get("from", 20.0))
 	car.transform = road.spawn(from, 0.8)
 	add_child(car)
 	if level >= 0:
@@ -143,6 +182,7 @@ func start(p_level: int) -> void:
 		course.ended.connect(_mission_ended)
 	free_metres = 0.0
 	_night(mission.get("night", false))
+	_rain(mission.get("rain", false))
 	menus.visible = false
 	controls.visible = true
 	controls.gear = "P"
@@ -201,9 +241,9 @@ func apply_surface() -> void:
 	var i := road.nearest(car.global_position)
 	var p := car.global_position
 	var off := Vector2(road.samples[i].x - p.x, road.samples[i].z - p.z).length() > Road.HALF_WIDTH + 0.5
-	var where := "grass" if off else Road.surface_at(float(i) / road.samples.size())
+	var where := "grass" if off else road.surface(i)
 	var table := {"asphalt": [1.0, 0.0], "rough": [0.85, 0.02], "mud": [0.45, 0.10], "grass": [0.6, 0.12]}
-	car.surface_grip = table[where][0]
+	car.surface_grip = table[where][0] * (0.72 if raining else 1.0)
 	car.drag = table[where][1]
 
 func _physics_process(delta: float) -> void:
@@ -219,7 +259,8 @@ func _physics_process(delta: float) -> void:
 		reset()
 	sound.update(car.rpm, car.throttle, car.spec.mass > 3000)
 	if course:
-		controls.info = "%s   %d m   %d s   mistakes %d" % [course.mission.title, int(course.metres_left()), int(course.time), course.faults]
+		var clock := "%d s left" % course.seconds_left() if course.mission.has("time_limit") else "%d s" % int(course.time)
+		controls.info = "%s   %s   mistakes %d" % [course.objective(), clock, course.faults]
 		if course.message != "":
 			controls.note = course.message
 		elif car.gear != "P":
@@ -241,3 +282,5 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if car and not get_tree().paused:
 		_place_camera(minf(1.0, delta * 6.0))
+	if raining:
+		rain.global_position = camera.global_position + Vector3.UP * 9.0

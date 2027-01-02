@@ -1,5 +1,6 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ActionButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.width
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -50,11 +50,12 @@ fun CodeScreen(state: GateState.NeedsCode, onSubmit: (String) -> Unit, onSignOut
             modifier = Modifier.fillMaxWidth(),
         )
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(
+        ActionButton(
+            if (state.busy) "Checking..." else "Unlock",
             onClick = { onSubmit(code) },
             enabled = !state.busy && code.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (state.busy) "Checking..." else "Unlock") }
+        )
         TextButton(onClick = onSignOut) { Text("Sign out") }
     }
 }

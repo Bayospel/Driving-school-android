@@ -1,5 +1,10 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ThemeSwitch
+import com.eu.drivingschool.ui.motion.PenHeading
+import com.eu.drivingschool.ui.motion.RollingText
+import com.eu.drivingschool.ui.motion.liftAndTilt
+import com.eu.drivingschool.ui.motion.tracingLine
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -68,7 +73,7 @@ fun DashboardScreen(student: Student?, portal: PortalState, onOpen: (String) -> 
                 modifier = Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(Color.White).padding(4.dp),
             )
             Column(Modifier.weight(1f)) {
-                Text("E&U Driving School", style = MaterialTheme.typography.titleMedium)
+                RollingText("E&U Driving School", MaterialTheme.typography.titleMedium)
                 Text("Drive with confidence", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(
@@ -82,16 +87,18 @@ fun DashboardScreen(student: Student?, portal: PortalState, onOpen: (String) -> 
             }
         }
 
-        student?.branch?.takeIf { it.isNotBlank() }?.let {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val branch = student?.branch?.takeIf { it.isNotBlank() }
+            if (branch != null) {
                 Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium)
             }
+            Text(branch.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            ThemeSwitch()
         }
 
         ProgressCard(student, portal, game)
 
-        Text("Quick actions", style = MaterialTheme.typography.titleMedium)
+        PenHeading("Quick actions")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action(Icons.Filled.DateRange, "Book next class", Modifier.weight(1f)) { onOpen("bookings") }
             Action(Icons.Filled.PlayArrow, "Simulator", Modifier.weight(1f)) { onOpen("lab") }
@@ -103,6 +110,9 @@ fun DashboardScreen(student: Student?, portal: PortalState, onOpen: (String) -> 
 
         LineItem(Icons.Filled.Star, "Course videos", if (student == null) "For enrolled students" else "Watch your lessons") { onOpen("videos") }
         if (student != null) {
+            LineItem(Icons.Filled.Person, "Register record", if (student.missing.isEmpty()) "Your details with the school" else "Registration not finished") {
+                onOpen("register")
+            }
             LineItem(Icons.Filled.DateRange, "Attendance", portal.attendancePercent?.let { "$it% attendance" } ?: "No classes recorded yet") {
                 onOpen("attendance")
             }
@@ -120,7 +130,7 @@ private fun ProgressCard(student: Student?, portal: PortalState, game: GameProgr
         total != null -> (attended.toFloat() / total).coerceAtMost(1f)
         else -> 0f
     }
-    Panel(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth().tracingLine(MaterialTheme.colorScheme.tertiary)) {
         Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Your training progress", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
             val gold = MaterialTheme.colorScheme.tertiary
@@ -172,7 +182,7 @@ private fun Stat(value: String, label: String, modifier: Modifier) =
 
 @Composable
 private fun Action(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) =
-    Panel(modifier.height(104.dp), onClick = onClick) {
+    Panel(modifier.height(104.dp).liftAndTilt(onClick)) {
         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(30.dp))
             Text(label, style = MaterialTheme.typography.titleSmall)

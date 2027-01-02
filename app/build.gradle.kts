@@ -94,10 +94,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore)
+    implementation("androidx.work:work-runtime-ktx:2.10.0") // background check for new class comments
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation("androidx.compose.animation:animation") // version from the Compose BOM
     implementation(libs.compose.icons)
 
     implementation(libs.coroutines.android)

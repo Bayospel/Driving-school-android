@@ -38,6 +38,13 @@ jobs:
       # Files added from a phone can lose the executable bit.
       - run: chmod +x gradlew
 
+      # Builds the driving game from game/, including any models in game/models/custom.
+      - name: Build the 3D game
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          GODOT="$RUNNER_TEMP/godot/Godot_v4.7-stable_linux.x86_64" sh tools/export-game.sh
+
       - name: Unit tests and debug APK
         run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
 

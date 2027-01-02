@@ -1,5 +1,15 @@
 package com.eu.drivingschool
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.eu.drivingschool.notify.ClassNotifier
+import com.eu.drivingschool.ui.theme.ThemeState
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -31,11 +41,16 @@ import com.eu.drivingschool.ui.theme.EUTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app is always dark, so keep the system bar icons light.
-        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        ThemeState.load(this)
         Ads.start(this)
         setContent {
+            // The system bar icons follow the theme switch.
+            val dark = ThemeState.dark
+            LaunchedEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
             EUTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize().background(AppBackground),
@@ -64,6 +79,34 @@ private fun App(
         if (repository == null || state == GateState.Loading) return@LaunchedEffect
         if (student != null) portal.bind(student.id, repository) else portal.clear()
         exam.bind(student?.id ?: "guest", student != null, repository)
+    }
+
+    // Class comments from the supervisor: ask once for notifications, then keep checking.
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(student?.id) {
+        if (student != null) {
+            ClassNotifier.schedule(context.applicationContext)
+            if (Build.VERSION.SDK_INT >= 33) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    LaunchedEffect(state is GateState.SignedOut) {
+        if (state is GateState.SignedOut) ClassNotifier.cancel(context.applicationContext)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (student != null && repository != null) {
+            portal.refresh()
+            scope.launch {
+                try {
+                    ClassNotifier.check(context.applicationContext, repository)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // No connection, or the database script has not been run. Tried again later.
+                }
+            }
+        }
     }
 
     if (state is GateState.Active && state.showDetails) {

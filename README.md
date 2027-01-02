@@ -105,3 +105,11 @@ Tabs: Dashboard, Bookings, 3D Lab, Account. Run `supabase/portal_v9.sql` after `
 The 3D simulator is the Godot 4.7 project in `game/`. Its exported files are committed in `app/src/main/assets`, so CI needs no Godot. After changing the game run `sh tools/export-game.sh`. It plays inside the app through `GameActivity`.
 
 `app/src/main/res/drawable-nodpi/training_car.png` is a placeholder render. Replace it with a photo of a school car (transparent background) under the same name.
+
+## Version 3
+
+- Game: 3.4 km road (town, roundabout, market, expressway, bridge, bad road, village, hills), 20 missions.
+- Your own models: put GLB files in `game/models/custom/` (names are listed in the README there).
+  GitHub builds the game from `game/` on every push.
+- Supervisor attendance: run `supabase/attendance_v10.sql`. The script shows how to add a supervisor.
+- Class notifications: the phone checks about every 15 minutes (not instant push).

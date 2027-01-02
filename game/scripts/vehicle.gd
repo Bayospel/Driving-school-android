@@ -35,6 +35,10 @@ func setup(id: String) -> void:
 	shape.shape = box
 	shape.position.y = 0.6 if heavy else 0.45
 	add_child(shape)
+	var mine := "res://models/custom/vehicles/%s.glb" % id
+	if ResourceLoader.exists(mine):
+		_build_own(load(mine).instantiate(), size)
+		return
 	if spec.model == "":
 		_build_wheels(null)
 		_build_truck(size)
@@ -56,12 +60,30 @@ func setup(id: String) -> void:
 	add_child(interior)
 	_build_dashboard()
 
+## Your own GLB for this vehicle. The whole model is the body; the physics wheels stay unseen.
+func _build_own(model: Node3D, size: Vector3) -> void:
+	_build_wheels(null, false)
+	exterior = Node3D.new()
+	add_child(exterior)
+	Models.fit(model, size.z + 0.4)
+	var holder := Node3D.new()
+	holder.position.y = -0.12
+	holder.add_child(model)
+	exterior.add_child(holder)
+	interior = Node3D.new()
+	interior.visible = false
+	add_child(interior)
+	if spec.mass > 3000:
+		_cockpit(spec.eye, 2.25, 3.42, interior)
+	else:
+		_build_dashboard()
+
 func set_inside(on: bool) -> void:
 	if interior:
 		interior.visible = on
 		exterior.visible = not on
 
-func _build_wheels(model: Node3D) -> void:
+func _build_wheels(model: Node3D, visible_tyres := true) -> void:
 	var axles: Array = spec.axles
 	for a in axles.size():
 		for s: float in [1.0, -1.0]:
@@ -83,7 +105,7 @@ func _build_wheels(model: Node3D) -> void:
 				mesh.position = Vector3.ZERO
 				mesh.scale = Vector3.ONE * MODEL_SCALE
 				w.add_child(mesh)
-			else:
+			elif visible_tyres:
 				var tyre := CylinderMesh.new()
 				tyre.top_radius = spec.radius
 				tyre.bottom_radius = spec.radius

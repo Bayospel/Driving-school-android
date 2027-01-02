@@ -1,5 +1,6 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,11 +57,12 @@ fun DetailsScreen(state: GateState.Active, onSave: (Map<String, String>) -> Unit
         }
 
         state.detailsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(
+        ActionButton(
+            if (state.saving) "Saving..." else "Save",
             onClick = { onSave(values) },
             enabled = !state.saving && values.values.any { it.isNotBlank() },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (state.saving) "Saving..." else "Save") }
+        )
         TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
     }
 }

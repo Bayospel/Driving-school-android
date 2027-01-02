@@ -1,5 +1,6 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ActionButton
 import android.app.Activity
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -106,9 +107,7 @@ private fun StartPage(state: ExamState, member: Boolean, onBegin: () -> Unit) {
             }
         }
         if (!member) {
-            Button(onClick = onBegin, modifier = Modifier.fillMaxWidth()) {
-                Text(if (state.result == null) "Start practice" else "Try a new set")
-            }
+            ActionButton(if (state.result == null) "Start practice" else "Try a new set", onBegin, Modifier.fillMaxWidth())
         } else if (!pinned) {
             Text("Step 1: lock the screen, then accept Android's message.")
             Button(onClick = { pinScreen(context as? Activity) }, modifier = Modifier.fillMaxWidth()) {
@@ -116,9 +115,7 @@ private fun StartPage(state: ExamState, member: Boolean, onBegin: () -> Unit) {
             }
         } else {
             Text("Step 2: the screen is locked. Start when you are ready.")
-            Button(onClick = onBegin, modifier = Modifier.fillMaxWidth()) {
-                Text(if (state.result == null) "Start exam" else "Start a new set")
-            }
+            ActionButton(if (state.result == null) "Start exam" else "Start a new set", onBegin, Modifier.fillMaxWidth())
             OutlinedButton(onClick = { unpinScreen(context as? Activity) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Cancel and unlock")
             }

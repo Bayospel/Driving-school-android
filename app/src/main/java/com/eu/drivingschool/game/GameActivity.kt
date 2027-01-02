@@ -17,9 +17,11 @@ data class GameProgress(val coins: Int = 0, val stars: Map<Int, Int> = emptyMap(
     companion object {
         /** Same order as game/scripts/missions.gd. */
         val MISSIONS = listOf(
-            "First drive", "Stop at the sign", "Town speed", "Cone weave", "Traffic lights",
-            "Parallel parking", "Hill road", "Bad road", "Mud crossing", "Busy road",
-            "Night delivery", "Truck licence",
+            "First drive", "Stop signs", "Town drive", "Cone weave",
+            "Parallel parking", "Roundabout", "First passenger", "Market day",
+            "School run", "Expressway overtake", "Parcel over the bridge", "Bad road",
+            "Village and mud", "Hill climb", "Rainy day", "Rush hour",
+            "Night taxi", "Emergency run", "Truck in the rain", "Full licence test",
         )
 
         /** The game saves to the app's private files folder. */

@@ -1,5 +1,11 @@
 package com.eu.drivingschool.ui.screens
 
+import com.eu.drivingschool.ui.motion.ActionButton
+import com.eu.drivingschool.ui.motion.PenHeading
+import com.eu.drivingschool.ui.motion.SendButton
+import com.eu.drivingschool.ui.motion.Sending
+import com.eu.drivingschool.ui.motion.brackets
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,8 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +55,7 @@ fun BookingsScreen(student: Student?, repository: DrivingSchoolRepository, onSig
         if (student == null) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Enrolled students can book lessons here.")
-                Button(onClick = onSignIn, Modifier.fillMaxWidth()) { Text("Sign in") }
+                ActionButton("Sign in", onSignIn, Modifier.fillMaxWidth())
             }
         } else {
             Form(student, repository)
@@ -68,7 +72,7 @@ private fun Form(student: Student, repository: DrivingSchoolRepository) {
     var date by remember { mutableStateOf<LocalDate?>(null) }
     var time by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(Sending.READY) }
     var reload by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val dates = remember {
@@ -132,14 +136,21 @@ private fun Form(student: Student, repository: DrivingSchoolRepository) {
         Text("Time", style = MaterialTheme.typography.titleSmall)
         Choices(loaded.times.map { it to clock(it) }, time) { time = it }
 
-        Button(
-            onClick = {
-                val request = BookRequest(branch ?: return@Button, instructor, date.toString(), time ?: return@Button)
-                busy = true
+        SendButton(
+            "Confirm class booking",
+            state = sending,
+            onClick = send@{
+                val request = BookRequest(branch ?: return@send, instructor, date.toString(), time ?: return@send)
+                sending = Sending.SENDING
+                message = null
                 scope.launch {
+                    var sent = false
                     message = try {
                         when (repository.bookLesson(request)) {
-                            "ok" -> "Request sent. The school will confirm it."
+                            "ok" -> {
+                                sent = true
+                                "Request sent. The school will confirm it."
+                            }
                             "already" -> "You already have a lesson that day."
                             "taken" -> "That instructor is taken at that time."
                             else -> "That slot is not available."
@@ -149,20 +160,19 @@ private fun Form(student: Student, repository: DrivingSchoolRepository) {
                     } catch (e: Exception) {
                         "Not sent. Try again."
                     }
-                    busy = false
+                    if (sent) {
+                        sending = Sending.SENT
+                        delay(1800)
+                    }
+                    sending = Sending.READY
                     reload++
                 }
             },
-            enabled = !busy && branch != null && date != null && time != null,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.tertiary,
-                contentColor = MaterialTheme.colorScheme.onTertiary,
-            ),
-        ) { Text("Confirm class booking") }
+            enabled = branch != null && date != null && time != null,
+        )
         message?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
 
-        if (mine.isNotEmpty()) Text("Your lessons", style = MaterialTheme.typography.titleSmall)
+        if (mine.isNotEmpty()) PenHeading("Your lessons")
         mine.forEach { booking ->
             Panel(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -204,6 +214,7 @@ private fun <T> Choices(items: List<Pair<T, String>>, chosen: T?, onChoose: (T) 
                 color = if (on) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface,
                 edge = if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant,
                 onClick = { onChoose(value) },
+                modifier = Modifier.brackets(on, MaterialTheme.colorScheme.tertiary),
             ) { Text(label, Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
         }
     }
